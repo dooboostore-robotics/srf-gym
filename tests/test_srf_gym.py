@@ -1,0 +1,212 @@
+""".venv/bin/python -m unittest discover -s tests"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import mujoco
+import torch
+import yaml
+from srf_gym.control import VelocityProfile, approach
+from srf_gym.env import Env, EnvConfig
+from srf_gym.export import PolicyFolder
+from srf_gym.report import HEALTH, Report
+from srf_gym.terms import ActionTerm, EventTerm, ObservationTerm, RewardTerm, TerminationTerm
+from srf_gym.train import Trainer
+from srf_gym.world import CpuWorld, WarpWorld, model_sha256
+
+# x 로만 가는 수레와 벽 (x = 1). 수레 앞면은 +0.1
+CART = """<mujoco><option timestep="0.01"/><worldbody>
+<geom name="wall" type="box" size="0.05 1 0.5" pos="1.05 0 0"/>
+<body name="cart"><joint name="x" type="slide" axis="1 0 0" damping="1"/><geom name="cart" type="box" size="0.1 0.1 0.1" mass="1" group="1"/></body>
+</worldbody><actuator><velocity name="x" joint="x" kv="50"/></actuator></mujoco>"""
+
+PPO = {
+    "num_steps_per_env": 8, "save_interval": 2, "check_for_nan": True, "obs_groups": {"actor": ["policy"], "critic": ["policy"]},
+    "actor": {"class_name": "MLPModel", "hidden_dims": [16], "activation": "elu", "obs_normalization": True, "distribution_cfg": {"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar"}},
+    "critic": {"class_name": "MLPModel", "hidden_dims": [16], "activation": "elu", "obs_normalization": True},
+    "algorithm": {"class_name": "PPO", "rnd_cfg": None, "symmetry_cfg": None, "num_learning_epochs": 2, "num_mini_batches": 2, "learning_rate": 1e-3, "schedule": "adaptive", "desired_kl": 0.01, "entropy_coef": 0.0},
+}
+
+
+class CartEnv(Env):
+    """목표 자리에 닿으면 끝. 벽에 닿아도 끝."""
+
+    def __init__(self, world, seed=1):
+        super().__init__(world, EnvConfig(seed=seed, rate_hz=10.0, ticks=2, episode_s=2.0))
+        self.goal = torch.zeros(self.num_worlds, 1, device=self.device)
+        self.cart, self.wall = (torch.tensor([world.model.geom(g).name == name for g in range(world.model.ngeom)], device=self.device) for name in ("cart", "wall"))
+        self.set_terms(
+            actions=[ActionTerm("velocity", "m/s", -0.5, 1.5)],
+            observations={"policy": [ObservationTerm("x", 1, "m", lambda e: e.world.qpos), ObservationTerm("goal", 1, "m", lambda e: e.goal)]},
+            rewards=[RewardTerm("distance", -1.0, lambda e: (e.world.qpos - e.goal).abs()[:, 0])],
+            terminations=[TerminationTerm("wall", lambda e: e.world.touching(e.cart, e.wall)), TerminationTerm("time_out", lambda e: e.steps >= e.max_steps, truncated=True)],
+            events=[EventTerm("start", CartEnv.start)],
+        )
+
+    def start(self, mask):
+        self.goal[mask] = self.uniform(0.0, 0.8, 1)[mask]
+        self.world.set_state(mask, self.uniform(-0.5, 0.0, 1), torch.zeros_like(self.world.qvel))
+
+    def apply_action(self, tick):
+        self.world.ctrl[:] = self.action
+
+
+def cart_world(num_worlds=4, warp=False):
+    model = mujoco.MjModel.from_xml_string(CART)
+    return WarpWorld(model, num_worlds, 8, 32, ("actuator_gainprm",)) if warp else CpuWorld(model, num_worlds, ("actuator_gainprm",))
+
+
+class ControlTest(unittest.TestCase):
+    def test_approach_is_limited(self):
+        self.assertTrue(torch.allclose(approach(torch.tensor([0.0, 0.0, 1.0]), torch.tensor([1.0, 0.05, -1.0]), 0.1), torch.tensor([0.1, 0.05, 0.9])))
+
+    def test_profile_stops_on_target_within_limits(self):
+        profile, dt, last = VelocityProfile(torch.zeros(1, 2), 1.5, 7.5), 0.01, torch.zeros(1, 2)
+        target = torch.tensor([[1.0, -0.01]])
+        for _ in range(200):
+            now = profile.step(target, dt).clone()
+            self.assertLessEqual(float((now - last).abs().max()), 1.5 * dt + 1e-6)
+            self.assertLessEqual(float(now[0, 0]), 1.0)
+            last = now
+        self.assertTrue(torch.equal(last, target))
+
+
+class EnvTest(unittest.TestCase):
+    def roll(self, seed):
+        env, raw = CartEnv(cart_world(), seed), torch.Generator().manual_seed(5)
+        out = [env.reset()["policy"]]
+        for _ in range(60):
+            obs, reward, *_ = env.step(torch.randn(4, 1, generator=raw))
+            out += [obs["policy"].clone(), reward]
+        return out
+
+    def test_same_seed_same_result(self):
+        first, again, other = self.roll(1), self.roll(1), self.roll(2)
+        self.assertTrue(all(torch.equal(a, b) for a, b in zip(first, again)))
+        self.assertFalse(torch.equal(first[0], other[0]))
+
+    def test_ends_and_first_observation(self):
+        env = CartEnv(cart_world())
+        env.reset()
+        hit_wall = timed_out = False
+        for step in range(1, 41):
+            raw = torch.tensor([[1.0], [-1.0], [-1.0], [1.0]])
+            obs, _, terminated, truncated, log = env.step(raw)
+            self.assertFalse((terminated & truncated).any())
+            self.assertTrue(torch.equal(truncated, torch.tensor([False, True, True, False])) if step % 20 == 0 else not truncated[1:3].any())
+            hit_wall |= bool(terminated[0])
+            timed_out |= bool(truncated[1])
+            done = terminated | truncated
+            self.assertTrue((obs["policy"][done, 0] <= 0.0).all())  # 새 판의 자리 (−0.5 … 0) 를 본다
+            self.assertTrue((env.steps[done] == 0).all())
+            if terminated[0]:
+                self.assertGreater(float(log["end/wall"]), 0)
+                self.assertEqual([float(log[f"action/{name}"]) for name in ("size", "edge")], [1.0, 1.0])
+        self.assertTrue(hit_wall and timed_out)
+
+    def test_wrong_observation_size_is_refused(self):
+        env = CartEnv(cart_world())
+        env.observations["policy"].terms[0].size = 2
+        with self.assertRaises(ValueError):
+            env.reset()
+
+
+class WorldTest(unittest.TestCase):
+    def check(self, world):
+        geoms = [torch.tensor([world.model.geom(g).name == name for g in range(world.model.ngeom)], device=world.device) for name in ("cart", "wall")]
+        start = torch.tensor([[0.0], [0.5], [0.95], [-1.0]], device=world.device)
+        everyone = torch.ones(4, dtype=torch.bool, device=world.device)
+        world.field("actuator_gainprm")[1, 0, 0] = 25.0  # 둘째 세상만 반의 속도
+        world.set_state(everyone, start, torch.zeros(4, 1, device=world.device))
+        beams = torch.tensor([[1.0, 0, 0], [-1.0, 0, 0]], device=world.device)
+        distance = world.rays(world.model.body("cart").id, beams, (0,))
+        self.assertTrue(torch.allclose(distance[:, 0].cpu(), torch.tensor([1.0, 0.5, 0.05, 2.0]), atol=1e-5))
+        self.assertTrue(distance[:, 1].isinf().all())
+        world.ctrl[:] = 0.5
+        world.step(10)
+        self.assertEqual(world.touching(*geoms).tolist(), [False, False, True, False])
+        return world.qpos.cpu().clone()
+
+    def test_cpu_and_warp_agree(self):
+        cpu = self.check(cart_world())
+        self.assertAlmostEqual(float(cpu[0, 0]), 2 * (float(cpu[1, 0]) - 0.5), places=4)
+        if not torch.cuda.is_available():
+            self.skipTest("CUDA 없음")
+        self.assertTrue(torch.allclose(cpu, self.check(cart_world(warp=True)), atol=1e-4))
+
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA 없음")
+    def test_recorded_rays_keep_their_memory(self):
+        """rays 를 기록한 뒤에 잡은 배열을 rays 가 건드리지 않고, 그 배열에 무엇을 써도 rays 가 그대로다."""
+        world = cart_world(warp=True)
+        beams = torch.tensor([[1.0, 0, 0], [-1.0, 0, 0]], device=world.device)
+        look = lambda: world.rays(world.model.body("cart").id, beams, (0,)).clone()
+        before = look()
+        others = [world.wp.full(n, 0, dtype=int, device="cuda:0") for n in (2, 8, 24) for _ in range(8)]  # skip · geom · normal 의 크기
+        self.assertTrue(torch.equal(look(), before))
+        self.assertTrue(all((a.numpy() == 0).all() for a in others))
+
+
+class ModelHashTest(unittest.TestCase):
+    def test_same_world_same_hash_wherever_it_is(self):
+        def make(folder, mesh, gap="", size="1"):
+            Path(folder).mkdir()
+            (Path(folder) / "m.stl").write_bytes(mesh)
+            (Path(folder) / "world.xml").write_text(f'<mujoco>{gap}<asset><mesh name="m" file="{folder}/m.stl"/></asset><worldbody><geom size="{size}"/></worldbody></mujoco>')
+            return model_sha256(Path(folder) / "world.xml")
+        with tempfile.TemporaryDirectory() as t:
+            here = make(f"{t}/a", b"mesh")
+            self.assertEqual(here, make(f"{t}/b", b"mesh", "\n  "))
+            self.assertNotEqual(here, make(f"{t}/c", b"other"))
+            self.assertNotEqual(here, make(f"{t}/d", b"mesh", size="2"))
+
+
+class TrainTest(unittest.TestCase):
+    def test_same_seed_learns_the_same(self):
+        def learn(folder):
+            torch.manual_seed(0)
+            trainer = Trainer(CartEnv(cart_world()), PPO, folder)
+            trainer.learn(2)
+            return trainer.policy.state_dict()
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            first, again = learn(a), learn(b)
+        self.assertTrue(all(torch.equal(first[k], again[k]) for k in first))
+
+    def test_train_resume_export_report(self):
+        torch.manual_seed(0)
+        with tempfile.TemporaryDirectory() as folder:
+            seen, first, second = [], Path(folder) / "a", Path(folder) / "b"
+            Trainer(CartEnv(cart_world()), PPO, first, lambda policy, iteration, record: (seen.append(iteration), record("evaluate/score", iteration))).learn(3)
+            self.assertEqual(sorted(set(seen)), [0, 2])
+            self.assertEqual(Report(first).series()["evaluate/score"], [(0, 0.0), (2, 2.0)])
+            trainer = Trainer(CartEnv(cart_world()), PPO, second)
+            trainer.load(first / "checkpoints" / "model_0.pt")  # 중간 체크포인트: 그 뒤의 기록 (1, 2) 은 버린다
+            saved = torch.load(first / "checkpoints" / "model_0.pt", weights_only=False)["actor_state_dict"]
+            self.assertTrue(all(torch.equal(saved[k], v) for k, v in trainer.policy.state_dict().items()))
+            trainer.learn(2)
+            rows = [json.loads(line) for line in (second / "log.jsonl").read_text().splitlines()]
+            self.assertEqual([r["iteration"] for r in rows if r["tag"] == "Loss/value"], [0, 1, 2])  # 곡선이 이어지고 겹치지 않는다
+
+            trained = {"commit": "x", "seed": 1, "steps": 2, "model_sha256": "y"}
+            self.assertLess(PolicyFolder(second / "policy").export(trainer.policy, trainer.env, "policy", "cart", trained, [{"raw": {"x": 0.5}, "observation": [0.5, 0.2]}]), 1e-4)
+            self.assertEqual(sorted(p.name for p in (second / "policy").iterdir()), ["policy.onnx", "policy.yaml", "samples.json"])
+            sample = json.loads((second / "policy" / "samples.json").read_text())[0]
+            meta = yaml.safe_load((second / "policy" / "policy.yaml").read_text())
+            self.assertEqual(meta["observations"], [{"name": "x", "size": 1, "unit": "m"}, {"name": "goal", "size": 1, "unit": "m"}])
+            import onnxruntime
+            session = onnxruntime.InferenceSession(second / "policy" / "policy.onnx", providers=["CPUExecutionProvider"])
+            self.assertEqual(sample["action"], session.run(None, {"obs": torch.tensor([[0.5, 0.2]]).numpy()})[0][0].tolist())
+            for x in (-1e3, 1e3):  # 터무니없는 입력에도 한계 안
+                out = session.run(None, {"obs": torch.tensor([[x, -x]]).numpy()})[0]
+                self.assertTrue(-0.5 <= out[0, 0] <= 1.5)
+
+            page = Report(second).write("시험 <제목>", [("1", "값")], ["Loss/value"], [("표", [["이름", "값"], ["a", 1.0]])], [], "seed: 1").read_text()
+            self.assertIn("시험 &lt;제목&gt;", page)
+            self.assertTrue(all(name.replace(">", "&gt;") in page for name in HEALTH.values()))
+            self.assertNotIn("http", page)
+            self.assertNotIn(folder, page)
+
+
+if __name__ == "__main__":
+    unittest.main()
