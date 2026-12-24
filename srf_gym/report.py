@@ -1,6 +1,8 @@
-"""학습 기록 (log.jsonl) 과 그것으로 만든 report.html 한 장. 밖에서 받는 것도, 경로 · 주소 · 사용자 이름도 없다."""
+"""학습 기록 (log.jsonl) 과 그것으로 만든 report.html 한 장. 밖에서 받는 것도, 경로 · 주소 · 사용자 이름도 없다.
+  python -m srf_gym.report <run 폴더>     지금까지의 기록으로 다시 만든다 (체크포인트마다 저절로도 나온다)"""
 import html
 import json
+import sys
 from pathlib import Path
 
 from rsl_rl.utils.log_writer import LogWriter
@@ -93,6 +95,7 @@ class Report:
 
     def write(self, title, tiles, main_tags, tables, figures, settings):
         """tiles: [(값, 뜻)] · tables: [(제목, 줄들)] · figures: [(제목, HTML)] · settings: 설정 글."""
+        (self.run / "report.json").write_text(json.dumps([title, tiles, main_tags, tables, figures, settings], ensure_ascii=False), encoding="utf-8")  # 다시 만들 때 쓴다
         series = self.series()
         main = [t for t in main_tags if t in series and t not in HEALTH]
         parts = [f"<h1>{html.escape(title)}</h1><div class='tiles'>" + "".join(f"<div><b>{html.escape(str(v))}</b><span>{html.escape(k)}</span></div>" for v, k in tiles) + "</div>"]
@@ -109,3 +112,16 @@ class Report:
         path = self.run / "report.html"
         path.write_text(f"<!doctype html><html lang='ko'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{html.escape(title)}</title><style>{STYLE}</style><body><main class='viz-root'>{''.join(parts)}</main><script>{SCRIPT}</script></body></html>", encoding="utf-8")
         return path
+
+
+def main():
+    run = Path(sys.argv[1])
+    if not (run / "report.json").is_file():
+        sys.exit(f"{run.name}/report.json 이 없다: 첫 체크포인트 앞이거나, 이것을 적기 전에 배운 옛 run 이다")
+    print(Report(run).write(*json.loads((run / "report.json").read_text(encoding="utf-8"))))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main()

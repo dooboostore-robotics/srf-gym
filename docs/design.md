@@ -18,11 +18,16 @@
 
 | 파일 | 클래스 | 뜻 | Isaac Lab 대응 | 첫 판 |
 |---|---|---|---|---|
-| `srf_gym/env.py` | `Env` · `EnvConfig` | 여러 세상의 reset · step. 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 | ManagerBasedRLEnv | O |
-| `srf_gym/terms.py` | `Term` · `ObservationGroup` · `RewardSet` · `TerminationSet` · `EventSet` | 이름 · 함수 · 무게로 적는 항목. 항목마다 값을 따로 기록 | Observation / Reward / Termination / Event Manager | O |
-| `srf_gym/world.py` | `World` (약속) · `WarpWorld` · `CpuWorld` | MJCF 하나를 N 개로 돌린다. CPU 는 답 맞추기와 디버그용 | SimulationContext | O |
-| `srf_gym/train.py` | `Trainer` | RSL-RL `OnPolicyRunner` 를 부른다: iteration · epoch · 체크포인트 · 중간 평가 · 이어 배우기 | isaaclab_rl 의 train 스크립트 | O |
-| `srf_gym/rsl_rl.py` | `VecEnvAdapter` | `Env` → RSL-RL `VecEnv` (TensorDict, time_outs) | RslRlVecEnvWrapper | O |
+| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg` · `SceneCfg` | 여러 세상의 reset · step. 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 | ManagerBasedRLEnv · InteractiveSceneCfg | O |
+| `srf_gym/configclass.py` | `configclass` · `MISSING` · `override` | 설정 = 클래스. `env.x.y=값` 으로 덮어쓴다 | configclass · Hydra | O |
+| `srf_gym/registry.py` | `register` · `Task` | 과제 이름 → 클래스들 | gym.register · load_cfg_from_registry | O |
+| `srf_gym/agents/base_agent.py` | `BaseAgentCfg` | 학습자 설정 바탕. 빠뜨린 값은 모아서 알린다 | RslRlOnPolicyRunnerCfg | O |
+| `srf_gym/commands/base_command.py` | `BaseCommand` | 판마다 줄 일 (장면 · 길 · 물건) 을 뽑는다 | CommandTerm | O |
+| `srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | 이름 · 함수 · 무게로 적는 항목. 항목마다 값을 따로 기록 | Observation / Action / Reward / Termination / Event Manager | O |
+| `srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | 관절 · 모터의 자리 · 라이다 · 닿음 | Articulation · RayCaster · ContactSensor | O |
+| `srf_gym/world.py` | `WarpWorld` · `CpuWorld` | MJCF 하나를 N 개로 돌린다. CPU 는 답 맞추기와 디버그용 | SimulationContext | O |
+| `srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | RSL-RL `OnPolicyRunner` 를 부른다: 체크포인트 · 중간 채점 · 이어 배우기 | isaaclab_rl 의 train.py · RslRlVecEnvWrapper | O |
+| `srf_gym/evaluate.py` | `BaseEvaluation` | 세상마다 한 판. 정책과 견줄 상대를 같은 자로 | play.py 에 없는 것 | O |
 | `srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, 내보낸 뒤 두 출력을 견준다 | exporter.py | O |
 | `srf_gym/report.py` | `Report` | `report.html` 한 장 (밖에서 받는 것 없음) | 없음 | O |
 | `srf_gym/distill.py` | `Teacher` · `Student` 설정 | RSL-RL `Distillation` 을 부른다 | DistillationRunner | 나중 |
@@ -34,11 +39,15 @@
 ### tests/rl_recycling/ml/rl_nav · tests/rl_recycling/ml/rl_pick — 배우는 프로젝트
 
 ```text
-tests/rl_recycling/ml/rl_pick/
-  env.py            관측 · 행동 · 보상 · 종료 · 흔들기
-  config/train.yaml 물리 · 환경 수 · 걸음 수 · PPO · 씨 (전부 명시, 숨은 기본값 없음)
-  train.py  evaluate.py  export.py     srf_gym 을 부르는 몇 줄
-  runs/<시각>/      checkpoints/*.pt · report.html · policy/   (git 에 안 넣음)
+tests/rl_recycling/ml/
+  robot_cfg.py      두 과제가 같이 쓰는 로봇의 숫자
+  run-*.sh          실행 넷 (srf_gym 을 부르는 얇은 것)
+  rl_pick/
+    __init__.py     등록
+    env.py          관측 · 행동 · 종료 · 흔들기      env_cfg.py  그 숫자 전부
+    command.py      판마다 줄 일                    reward.py   보상 항
+    agent.py        학습자 (PPO) 값                 evaluate.py 재는 것 · 견줄 상대
+    runs/<시각>/    checkpoints/*.pt · params/ · report.html · policy/   (git 에 안 넣음)
 ```
 
 ### tests/rl_recycling — 미션
@@ -58,7 +67,7 @@ tests/rl_recycling/ml/rl_pick/
 
 | 출처 | 가져온다 | 뺀다 · 까닭 |
 |---|---|---|
-| Isaac Lab 6.1 (BSD-3) | 매니저 나눔, step 차례, 보상 항목별 기록 | Isaac Sim · USD · Hydra · 장면 관리: 우리 세상은 MJCF 하나. 코드는 베끼지 않고 모양만. mimic 부분은 라이선스가 달라 안 본다 |
+| Isaac Lab 6.1 (BSD-3) | 매니저 나눔, step 차례, 보상 항목별 기록, 설정 클래스 · 등록 · 덮어쓰기의 모양 | Isaac Sim · USD · Hydra 패키지 · 장면 관리: 우리 세상은 MJCF 하나. 코드는 베끼지 않고 모양만. mimic 부분은 라이선스가 달라 안 본다 |
 | RSL-RL 5.4.1 (BSD-3) | PPO · Distillation · 체크포인트 · ONNX 내보내기를 **그대로 의존** (4,710 줄) | PPO 를 새로 짜는 것 |
 | Gymnasium | `terminated` / `truncated` 를 나누는 뜻 (시간 초과는 truncated) | 패키지 의존: RSL-RL 은 `VecEnv` 를 쓴다 |
 
@@ -234,7 +243,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 - 도는 중 관측이 0.35 s 넘게 낡거나 출력이 NaN 이면: 주행은 RPP 로 넘기고, 집기는 멈추고 실패로 끝낸다. 넘긴 횟수를 세서 비교 표에 적는다.
 - 속도 한도 · twist_mux · collision_monitor · ArmServo 한도는 정책 바깥 그대로.
 
-**ONNX 내보내기 (잰 것)**: `~/pa-course/.venv-isaacsim` 은 `Module onnx is not installed` / `No module named 'onnxscript'` 로 실패. `IsaacLab-6.1/.venv` 에서는 되고 torch 와 차이 6e-8. 새 학습 환경에 받아야 할 것 (깐 크기): onnx 81 MB · ml_dtypes 24 MB · onnxscript 6.9 MB · tensordict 5.0 MB · onnx_ir 1.6 MB · rsl_rl 0.7 MB, 그리고 protobuf (크기 안 잼).
+**ONNX 내보내기 (잰 것)**: Isaac Sim 의 파이썬은 `Module onnx is not installed` / `No module named 'onnxscript'` 로 실패. Isaac Lab 6.1 의 파이썬에서는 되고 torch 와 차이 6e-8. 새 학습 환경에 받아야 할 것 (깐 크기): onnx 81 MB · ml_dtypes 24 MB · onnxscript 6.9 MB · tensordict 5.0 MB · onnx_ir 1.6 MB · rsl_rl 0.7 MB, 그리고 protobuf (크기 안 잼).
 
 ## 8. 비교
 
@@ -257,7 +266,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 
 ## 9. report.html
 
-학습 곡선 (보상 · 성공률 · 길이) · 행동이 끝 값에 붙었나 (흔들기 std · 출력 크기 · 끝 값의 몫 · 명령 변화: 과제가 고르지 않아도 늘) · 보상 항목별 곡선 · 중간 평가 표 · 기본 정책과 견주기 · 넘침과 NaN 수 · 초당 걸음 · 설정 전체 · 커밋 · 씨 · 모델 해시. 토큰 · 주소 · 사용자 이름 · 홈 경로는 넣지 않는다 (경로는 저장소 기준으로).
+학습 곡선 (보상 · 성공률 · 길이) · 행동이 끝 값에 붙었나 (흔들기 std · 출력 크기 · 끝 값의 몫 · 명령 변화: 과제가 고르지 않아도 늘) · 보상 항목별 곡선 · 중간 평가 표 · 기본 정책과 견주기 · 넘침과 NaN 수 · 초당 걸음 · 설정 전체 (`params/{env,agent}.yaml` 과 같다) · 커밋 · 씨 · 모델 해시. 토큰 · 주소 · 사용자 이름 · 홈 경로는 넣지 않는다 (경로는 저장소 기준으로).
 
 ## 10. 단계와 합격선
 

@@ -5,6 +5,7 @@ shortcut: body_mass 를 바꿔도 mj_setConst 가 만드는 값 (dof_M0 · invwe
 """
 import copy
 import hashlib
+import queue
 import xml.etree.ElementTree as ElementTree
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,6 +23,13 @@ def load_model(path):
     return model
 
 
+def make_world(path, scene, varied, device):
+    model = load_model(path)
+    if torch.device(device).type == "cpu":
+        return CpuWorld(model, scene.num_envs, varied)
+    return WarpWorld(model, scene.num_envs, scene.contacts, scene.constraints, varied, device)
+
+
 def model_sha256(path):
     """MJCF 의 내용 해시: 메시 같은 파일은 경로 대신 그 내용으로 넣는다. 어디에 두었든, 띄어쓰기가 어떻든 같은 세상이면 같다."""
     path = Path(path)
@@ -34,8 +42,8 @@ def model_sha256(path):
 
 
 class World:
-    def __init__(self, model, num_worlds, device):
-        self.model, self.num_worlds, self.device, self.dt = model, num_worlds, torch.device(device), model.opt.timestep
+    def __init__(self, model, num_envs, device):
+        self.model, self.num_envs, self.device, self.dt = model, num_envs, torch.device(device), model.opt.timestep
 
     def step(self, count):
         """mj_step 을 count 번."""
@@ -58,55 +66,66 @@ class World:
 
 
 class CpuWorld(World):
-    def __init__(self, model, num_worlds, varied=(), threads=4):
-        super().__init__(model, num_worlds, "cpu")
-        self.models = [copy.copy(model) for _ in range(num_worlds)] if varied else [model] * num_worlds
-        self.data = [mujoco.MjData(m) for m in self.models]
-        self.fields = {name: torch.from_numpy(np.stack([getattr(model, name)] * num_worlds)).float() for name in varied}
+    def __init__(self, model, num_envs, varied=(), threads=4):
+        super().__init__(model, num_envs, "cpu")
+        # 모델은 스레드마다 하나 (메시까지 13 MB 라 세상마다 두면 500 개에 6.5 GB). 세상마다 다른 값은 쓰기 직전에 써넣는다
+        self.models = queue.SimpleQueue()
+        for _ in range(threads):
+            self.models.put(copy.copy(model))
+        self.data = [mujoco.MjData(model) for _ in range(num_envs)]
+        self.fields = {name: torch.from_numpy(np.stack([getattr(model, name)] * num_envs)).float() for name in varied}
+        self.used = {name: value.numpy().copy() for name, value in self.fields.items()}  # 물리가 쓰는 값: set_state 때 fields 에서 옮긴다
         self.pool = ThreadPoolExecutor(threads)
-        self.qpos, self.qvel, self.ctrl = (torch.zeros(num_worlds, n) for n in (model.nq, model.nv, model.nu))
+        self.qpos, self.qvel, self.ctrl = (torch.zeros(num_envs, n) for n in (model.nq, model.nv, model.nu))
         self._read()
 
     def _read(self):
         self.qpos[:] = torch.from_numpy(np.stack([d.qpos for d in self.data]))
         self.qvel[:] = torch.from_numpy(np.stack([d.qvel for d in self.data]))
 
-    def _write_fields(self):
-        for name, value in self.fields.items():
-            for i, model in enumerate(self.models):
-                getattr(model, name)[:] = value[i].numpy()
+    def _each(self, run):
+        """세상마다 run(번호, 그 세상의 모델, 그 세상의 data)."""
+        def one(i):
+            model = self.models.get()
+            try:
+                for name, value in self.used.items():
+                    getattr(model, name)[:] = value[i]
+                run(i, model, self.data[i])
+            finally:
+                self.models.put(model)
+        list(self.pool.map(one, range(self.num_envs)))
 
     def step(self, count):
-        def run(i):
-            self.data[i].ctrl[:] = self.ctrl[i].numpy()
-            mujoco.mj_step(self.models[i], self.data[i], count)
-        list(self.pool.map(run, range(self.num_worlds)))
+        def run(i, model, data):
+            data.ctrl[:] = self.ctrl[i].numpy()
+            mujoco.mj_step(model, data, count)
+        self._each(run)
         self._read()
 
     def set_state(self, mask, qpos, qvel):
-        self._write_fields()
+        for name, value in self.fields.items():
+            self.used[name][:] = value.numpy()
         for i in mask.nonzero().flatten().tolist():
             d = self.data[i]
-            mujoco.mj_resetData(self.models[i], d)
+            mujoco.mj_resetData(self.model, d)
             d.qpos[:], d.qvel[:] = qpos[i].numpy(), qvel[i].numpy()
         self._read()
 
     def rays(self, body, directions, groups):
         shown = np.array([g in groups for g in range(6)], np.uint8)
         local, count = directions.double().numpy(), len(directions)
-        out = np.empty((self.num_worlds, count))
-        def run(i):
-            m, d = self.models[i], self.data[i]
+        out = np.empty((self.num_envs, count))
+        def run(i, m, d):
             mujoco.mj_kinematics(m, d)
             along = (local @ d.xmat[body].reshape(3, 3).T).reshape(-1, 1)
             mujoco.mj_multiRay(m, d, d.xpos[body].reshape(3, 1), along, shown, 1, -1, np.empty((count, 1), np.int32), dist := np.empty((count, 1)), None, count, mujoco.mjMAXVAL)
             out[i] = dist[:, 0]
-        list(self.pool.map(run, range(self.num_worlds)))
+        self._each(run)
         return torch.from_numpy(np.where(out < 0, np.inf, out)).float()
 
     def touching(self, first, second):
         a, b = first.numpy(), second.numpy()
-        out = torch.zeros(self.num_worlds, dtype=torch.bool)
+        out = torch.zeros(self.num_envs, dtype=torch.bool)
         for i, d in enumerate(self.data):
             g = d.contact.geom
             g = g[(g >= 0).all(1)]
@@ -118,9 +137,9 @@ class CpuWorld(World):
 
 
 class WarpWorld(World):
-    def __init__(self, model, num_worlds, contacts, constraints, varied=(), device="cuda:0"):
+    def __init__(self, model, num_envs, contacts, constraints, varied=(), device="cuda:0"):
         """contacts · constraints: 세상 하나가 쓸 자리 수 (모자라면 overflowed 가 센다)."""
-        super().__init__(model, num_worlds, device)
+        super().__init__(model, num_envs, device)
         import warp
         warp.config.quiet = True  # mujoco_warp 를 읽기 전에
         import mujoco_warp
@@ -130,8 +149,8 @@ class WarpWorld(World):
             self.m = mujoco_warp.put_model(model)
             for name in varied:  # 한 벌뿐인 물리값을 세상마다 한 벌로
                 one = getattr(self.m, name)
-                setattr(self.m, name, warp.array(np.repeat(one.numpy()[:1], num_worlds, 0), dtype=one.dtype))
-            self.d = mujoco_warp.make_data(model, nworld=num_worlds, nconmax=contacts, njmax=constraints)
+                setattr(self.m, name, warp.array(np.repeat(one.numpy()[:1], num_envs, 0), dtype=one.dtype))
+            self.d = mujoco_warp.make_data(model, nworld=num_envs, nconmax=contacts, njmax=constraints)
             self.qpos, self.qvel, self.ctrl = (warp.to_torch(a) for a in (self.d.qpos, self.d.qvel, self.d.ctrl))
         self._steps, self._rays = {}, {}  # 한 번 기록해 두고 다시 쓰는 GPU 명령
 
@@ -152,7 +171,7 @@ class WarpWorld(World):
     def rays(self, body, directions, groups):
         wp, key = self.wp, (body, len(directions), tuple(groups))
         if key not in self._rays:
-            shape = (self.num_worlds, len(directions))
+            shape = (self.num_envs, len(directions))
             with wp.ScopedDevice(str(self.device)):
                 origin, along, normal = (wp.zeros(shape, dtype=wp.vec3) for _ in range(3))
                 distance, geom, skip = wp.zeros(shape, dtype=float), wp.zeros(shape, dtype=int), wp.full(shape[1], -1, dtype=int)
@@ -174,7 +193,7 @@ class WarpWorld(World):
         live = (torch.arange(len(g), device=self.device) < wp.to_torch(self.d.nacon)) & (g >= 0).all(1)
         a, b = g.clamp(min=0).unbind(1)
         hit = live & ((first[a] & second[b]) | (first[b] & second[a]))
-        return torch.zeros(self.num_worlds, dtype=torch.int, device=self.device).index_add_(0, wp.to_torch(contact.worldid).long().clamp(0, self.num_worlds - 1), hit.int()) > 0
+        return torch.zeros(self.num_envs, dtype=torch.int, device=self.device).index_add_(0, wp.to_torch(contact.worldid).long().clamp(0, self.num_envs - 1), hit.int()) > 0
 
     def field(self, name):
         return self.wp.to_torch(getattr(self.m, name))

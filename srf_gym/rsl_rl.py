@@ -5,8 +5,8 @@ from tensordict import TensorDict
 
 class VecEnvAdapter(VecEnv):
     def __init__(self, env):
-        self.env, self.cfg, self.device = env, env.config, env.device
-        self.num_envs, self.num_actions, self.max_episode_length = env.num_worlds, env.actions.size, env.max_steps
+        self.env, self.cfg, self.device = env, env.cfg, env.device
+        self.num_envs, self.num_actions, self.max_episode_length = env.num_envs, env.actions.size, env.max_steps
         self.obs = self._pack(env.reset())
 
     @property

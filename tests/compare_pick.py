@@ -29,7 +29,7 @@ def main(folder, item, count):
 
     adr = model.jnt_qposadr[model.body(item).jntadr[0]]
     def replay(world):
-        n, d = world.num_worlds, world.device
+        n, d = world.num_envs, world.device
         world.set_state(torch.ones(n, dtype=torch.bool, device=d), qpos[:1].repeat(n, 1).to(d), qvel0.repeat(n, 1).to(d))
         out = []
         for command in ctrl.to(d):

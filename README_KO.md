@@ -6,12 +6,33 @@
 
 | 파일 | 무엇 |
 |---|---|
+| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: 한 걸음은 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 |
+| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
+| `srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
+| `srf_gym/terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 |
+| `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `ContactSensor` |
 | `srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
-| `srf_gym/env.py` · `terms.py` | 한 걸음: 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측. 이름 붙은 항목으로 짠다 |
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
-| `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 부르는 함수, 이어 배우기 |
+| `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
+| `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
 | `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
 | `srf_gym/report.py` | `log.jsonl` 과 `report.html` 한 장 (밖에서 받는 것 없음) |
+
+짜임과 이름은 Isaac Lab 을 따른다 (코드는 베끼지 않았다). 과제는 `PYTHONPATH` 위의 폴더 하나다:
+
+```text
+<과제>/__init__.py   register(...)
+       env.py  env_cfg.py  agent.py  command.py  reward.py  evaluate.py
+```
+
+```bash
+python -m srf_gym.train <과제> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
+python -m srf_gym.evaluate <과제> <model_N.pt 또는 견줄 상대>     # 설정은 그 run 의 params/ 에서
+python -m srf_gym.export <model_N.pt> [낼 폴더]
+python -m srf_gym.report <run 폴더>
+```
+
+run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/`.
 
 ## 준비
 

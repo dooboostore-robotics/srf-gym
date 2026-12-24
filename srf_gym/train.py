@@ -1,23 +1,33 @@
-"""RSL-RL PPO 로 배운다. 체크포인트마다 on_checkpoint(정책, iteration, record(이름, 값)) 를 부르고, 체크포인트에서 이어 배운다."""
-import copy
+"""RSL-RL PPO 로 배운다.
+  python -m srf_gym.train <과제> [--num_envs N] [--max_iterations N] [--label 이름] [--checkpoint model_N.pt] [env.이름=값 … agent.이름=값 …]
+<과제>/runs/<시각>[_이름]/ 에 checkpoints/model_N.pt · params/{env,agent}.yaml · log.jsonl · report.html · policy/ 가 나온다.
+체크포인트마다 채점하고 정책 폴더와 보고서를 고친다. --checkpoint: 그 모델에서 이어 배운다 (새 run 폴더에서)."""
+import argparse
+import dataclasses
 import json
+import os
+import time
+from datetime import datetime
 from pathlib import Path
 
 import torch
 from rsl_rl.runners import OnPolicyRunner
 
-from .report import RunLog
+from .configclass import to_yaml
+from .evaluate import summary
+from .export import export
+from .registry import Task
+from .report import Report, RunLog
 from .rsl_rl import VecEnvAdapter
 
 
 class Trainer:
-    """run 폴더: checkpoints/model_<iteration>.pt · log.jsonl. ppo 는 RSL-RL 설정 그대로 (전부 명시)."""
+    """run 폴더: checkpoints/model_<iteration>.pt · log.jsonl. agent 는 BaseAgentCfg (RSL-RL 설정과 같은 모양)."""
 
-    def __init__(self, env, ppo, run, on_checkpoint=None):
+    def __init__(self, env, agent, run, on_checkpoint=None):
         self.env, self.run, self.on_checkpoint = env, Path(run), on_checkpoint
-        self.steps_per_iteration = ppo["num_steps_per_env"] * env.num_worlds
-        # RSL-RL 은 받은 설정에서 class_name 을 꺼내 지운다: 복사본을 준다
-        self.runner = OnPolicyRunner(VecEnvAdapter(env), copy.deepcopy(ppo), str(self.run / "checkpoints"), str(env.device))
+        self.steps_per_iteration = agent.num_steps_per_env * env.num_envs
+        self.runner = OnPolicyRunner(VecEnvAdapter(env), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
         self.runner.logger.git_status_repos = []  # 체크포인트 옆에 git diff 를 적지 않는다
 
     @property
@@ -49,3 +59,63 @@ class Trainer:
         with torch.inference_mode():
             self.on_checkpoint(self.policy, iteration, lambda tag, value: self.runner.logger.writer.add_scalar(tag, value, iteration))
         self.runner.alg.train_mode()
+
+
+def load_policy(env, agent, checkpoint):
+    """체크포인트의 정책 (관측 → 행동). 학습은 하지 않는다."""
+    trainer = Trainer(env, agent, Path(checkpoint).parent.parent)
+    trainer.runner.load(str(checkpoint), map_location=str(env.device))
+    return trainer.runner.get_inference_policy()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("task")
+    parser.add_argument("--num_envs", type=int)
+    parser.add_argument("--max_iterations", type=int)
+    parser.add_argument("--label")
+    parser.add_argument("--checkpoint")
+    parser.add_argument("overrides", nargs="*")
+    args = parser.parse_intermixed_args()
+    task = Task(args.task)
+    short = [f"{path}={value}" for path, value in (("env.scene.num_envs", args.num_envs), ("agent.max_iterations", args.max_iterations)) if value is not None]
+    cfg, agent = task.cfgs(short + args.overrides)
+    torch.set_num_threads(4)
+    torch.manual_seed(cfg.seed)
+    run = task.folder / "runs" / (datetime.now().strftime("%Y%m%d-%H%M%S") + (f"_{args.label}" if args.label else ""))
+    (run / "params").mkdir(parents=True)
+    settings = {name: to_yaml(value) for name, value in (("env", cfg), ("agent", agent))}  # 물려받은 값까지 전부
+    for name, text in settings.items():
+        (run / "params" / f"{name}.yaml").write_text(text, encoding="utf-8")
+
+    env, eval_env = task.env(cfg), task.env(cfg.play())
+    evaluation = task.evaluation(eval_env)
+    with torch.inference_mode():
+        baselines = {title: evaluation.rollout(act(eval_env)) for title, act in evaluation.baselines.values()}
+    report, began = Report(run), time.time()
+
+    def on_checkpoint(policy, iteration, record):
+        result = evaluation.rollout(policy)
+        score = summary(result)
+        for name, value in evaluation.curves(result).items():
+            record(name, value)
+        steps = (iteration + 1) * trainer.steps_per_iteration
+        difference = export(policy, eval_env, task, cfg.seed, steps, run / "policy")
+        report.write(
+            f"{task.name}: iteration {iteration + 1}",
+            [*[(f"{score[name]:.0%}", evaluation.fields[name]) for name in evaluation.headline], (f"{steps / 1e6:.2f} M", "환경 걸음"), (f"{(time.time() - began) / 60:.1f} 분", "이번 실행"), (f"{difference:.0e}", "torch · onnx 차이")],
+            evaluation.main,
+            evaluation.tables({"배운 정책": result, **baselines}),
+            evaluation.figures(result),
+            "\n".join(f"# {name}\n{text}" for name, text in settings.items()),
+        )
+        print(f"[{iteration + 1}] " + " · ".join(f"{evaluation.fields[name]} {value:.2f}" for name, value in score.items()) + f" · load {os.getloadavg()[0]:.0f}", flush=True)
+    trainer = Trainer(env, agent, run, on_checkpoint)
+    if args.checkpoint:
+        trainer.load(args.checkpoint)
+    trainer.learn(agent.max_iterations - trainer.runner.current_learning_iteration)
+    print(run.relative_to(task.folder.parent))
+
+
+if __name__ == "__main__":
+    main()

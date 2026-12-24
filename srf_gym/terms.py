@@ -50,8 +50,8 @@ class ObservationGroup:
     def __call__(self, env):
         values = [t.function(env) for t in self.terms]
         for term, value in zip(self.terms, values):
-            if value.shape != (env.num_worlds, term.size):
-                raise ValueError(f"관측 {term.name}: 크기 {tuple(value.shape)}, 적은 것은 {(env.num_worlds, term.size)}")
+            if value.shape != (env.num_envs, term.size):
+                raise ValueError(f"관측 {term.name}: 크기 {tuple(value.shape)}, 적은 것은 {(env.num_envs, term.size)}")
         return torch.cat(values, dim=1)
 
 
@@ -84,7 +84,7 @@ class TerminationSet:
 
     def __call__(self, env):
         self.last = {t.name: t.function(env).clone() for t in self.terms}  # 되돌리기가 원래 값을 지워도 남게
-        none = torch.zeros(env.num_worlds, dtype=torch.bool, device=env.device)
+        none = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
         terminated, truncated = none.clone(), none.clone()
         for t in self.terms:
             (truncated if t.truncated else terminated).logical_or_(self.last[t.name])

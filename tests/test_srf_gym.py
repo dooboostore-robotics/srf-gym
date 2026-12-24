@@ -8,7 +8,10 @@ import mujoco
 import torch
 import yaml
 from srf_gym.control import VelocityProfile, approach
-from srf_gym.env import Env, EnvConfig
+from srf_gym.agents.base_agent import ActorCfg, BaseAgentCfg, CriticCfg, PPOCfg
+from srf_gym.configclass import configclass, override, to_yaml, update
+from srf_gym.envs.base_env import BaseEnv
+from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.export import PolicyFolder
 from srf_gym.report import HEALTH, Report
 from srf_gym.terms import ActionTerm, EventTerm, ObservationTerm, RewardTerm, TerminationTerm
@@ -21,20 +24,37 @@ CART = """<mujoco><option timestep="0.01"/><worldbody>
 <body name="cart"><joint name="x" type="slide" axis="1 0 0" damping="1"/><geom name="cart" type="box" size="0.1 0.1 0.1" mass="1" group="1"/></body>
 </worldbody><actuator><velocity name="x" joint="x" kv="50"/></actuator></mujoco>"""
 
-PPO = {
-    "num_steps_per_env": 8, "save_interval": 2, "check_for_nan": True, "obs_groups": {"actor": ["policy"], "critic": ["policy"]},
-    "actor": {"class_name": "MLPModel", "hidden_dims": [16], "activation": "elu", "obs_normalization": True, "distribution_cfg": {"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar"}},
-    "critic": {"class_name": "MLPModel", "hidden_dims": [16], "activation": "elu", "obs_normalization": True},
-    "algorithm": {"class_name": "PPO", "rnd_cfg": None, "symmetry_cfg": None, "num_learning_epochs": 2, "num_mini_batches": 2, "learning_rate": 1e-3, "schedule": "adaptive", "desired_kl": 0.01, "entropy_coef": 0.0},
-}
+
+@configclass
+class CartEnvCfg(BaseEnvCfg):
+    policy_task = "cart"
+    sim_dt = 0.01
+    decimation = 10
+    ticks = 2
+    episode_length_s = 2.0
+    scene = SceneCfg(num_envs=4, contacts=8, constraints=32)
+    eval_num_envs = 4
+    sample_every = 1
+    robot = None
 
 
-class CartEnv(Env):
+@configclass
+class CartAgentCfg(BaseAgentCfg):
+    num_steps_per_env = 8
+    max_iterations = 3
+    save_interval = 2
+    obs_groups = {"actor": ["policy"], "critic": ["policy"]}
+    actor = ActorCfg(hidden_dims=[16], obs_normalization=True, distribution_cfg={"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar"})
+    critic = CriticCfg(hidden_dims=[16], obs_normalization=True)
+    algorithm = PPOCfg(num_learning_epochs=2, num_mini_batches=2, learning_rate=1e-3, entropy_coef=0.0)
+
+
+class CartEnv(BaseEnv):
     """목표 자리에 닿으면 끝. 벽에 닿아도 끝."""
 
     def __init__(self, world, seed=1):
-        super().__init__(world, EnvConfig(seed=seed, rate_hz=10.0, ticks=2, episode_s=2.0))
-        self.goal = torch.zeros(self.num_worlds, 1, device=self.device)
+        super().__init__(CartEnvCfg(seed=seed), world)
+        self.goal = torch.zeros(self.num_envs, 1, device=self.device)
         self.cart, self.wall = (torch.tensor([world.model.geom(g).name == name for g in range(world.model.ngeom)], device=self.device) for name in ("cart", "wall"))
         self.set_terms(
             actions=[ActionTerm("velocity", "m/s", -0.5, 1.5)],
@@ -52,9 +72,36 @@ class CartEnv(Env):
         self.world.ctrl[:] = self.action
 
 
-def cart_world(num_worlds=4, warp=False):
+def cart_world(num_envs=4, warp=False):
     model = mujoco.MjModel.from_xml_string(CART)
-    return WarpWorld(model, num_worlds, 8, 32, ("actuator_gainprm",)) if warp else CpuWorld(model, num_worlds, ("actuator_gainprm",))
+    return WarpWorld(model, num_envs, 8, 32, ("actuator_gainprm",)) if warp else CpuWorld(model, num_envs, ("actuator_gainprm",))
+
+
+class CfgTest(unittest.TestCase):
+    def test_what_the_task_must_set_is_asked_for_by_name(self):
+        @configclass
+        class Half(BaseAgentCfg):
+            num_steps_per_env = 8
+        with self.assertRaisesRegex(TypeError, r"max_iterations.*actor\.hidden_dims.*algorithm\.learning_rate"):
+            Half()
+        with self.assertRaisesRegex(TypeError, "size"):
+            configclass(type("NoValue", (), {"__annotations__": {"size": int}}))
+
+    def test_every_cfg_has_its_own_values(self):
+        one, two = CartAgentCfg(), CartAgentCfg()
+        one.actor.hidden_dims.append(4)
+        one.algorithm.gamma = 0.5
+        self.assertEqual((two.actor.hidden_dims, two.algorithm.gamma), ([16], 0.99))
+
+    def test_override_and_read_back(self):
+        cfg = CartEnvCfg()
+        override({"env": cfg}, ["env.scene.num_envs=16", "env.episode_length_s=3"])
+        again = CartEnvCfg()
+        update(again, yaml.safe_load(to_yaml(cfg)))
+        self.assertEqual((again, again.scene.num_envs, again.episode_length_s), (cfg, 16, 3))
+        for wrong, error in (("env.scene.num_env=1", KeyError), ("env.scen.num_envs=1", KeyError), ("env.seed=one", TypeError), ("agent.seed=1", ValueError), ("env.seed", ValueError)):
+            with self.assertRaises(error):
+                override({"env": cfg}, [wrong])
 
 
 class ControlTest(unittest.TestCase):
@@ -166,7 +213,7 @@ class TrainTest(unittest.TestCase):
     def test_same_seed_learns_the_same(self):
         def learn(folder):
             torch.manual_seed(0)
-            trainer = Trainer(CartEnv(cart_world()), PPO, folder)
+            trainer = Trainer(CartEnv(cart_world()), CartAgentCfg(), folder)
             trainer.learn(2)
             return trainer.policy.state_dict()
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -177,10 +224,10 @@ class TrainTest(unittest.TestCase):
         torch.manual_seed(0)
         with tempfile.TemporaryDirectory() as folder:
             seen, first, second = [], Path(folder) / "a", Path(folder) / "b"
-            Trainer(CartEnv(cart_world()), PPO, first, lambda policy, iteration, record: (seen.append(iteration), record("evaluate/score", iteration))).learn(3)
+            Trainer(CartEnv(cart_world()), CartAgentCfg(), first, lambda policy, iteration, record: (seen.append(iteration), record("evaluate/score", iteration))).learn(3)
             self.assertEqual(sorted(set(seen)), [0, 2])
             self.assertEqual(Report(first).series()["evaluate/score"], [(0, 0.0), (2, 2.0)])
-            trainer = Trainer(CartEnv(cart_world()), PPO, second)
+            trainer = Trainer(CartEnv(cart_world()), CartAgentCfg(), second)
             trainer.load(first / "checkpoints" / "model_0.pt")  # 중간 체크포인트: 그 뒤의 기록 (1, 2) 은 버린다
             saved = torch.load(first / "checkpoints" / "model_0.pt", weights_only=False)["actor_state_dict"]
             self.assertTrue(all(torch.equal(saved[k], v) for k, v in trainer.policy.state_dict().items()))
