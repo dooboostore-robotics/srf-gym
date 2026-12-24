@@ -25,6 +25,7 @@
 | `srf_gym/commands/base_command.py` | `BaseCommand` | 판마다 줄 일 (장면 · 길 · 물건) 을 뽑는다 | CommandTerm | O |
 | `srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | 이름 · 함수 · 무게로 적는 항목. 항목마다 값을 따로 기록 | Observation / Action / Reward / Termination / Event Manager | O |
 | `srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | 관절 · 모터의 자리 · 라이다 · 닿음 | Articulation · RayCaster · ContactSensor | O |
+| `srf_gym/footprint.py` | `footprint` · `gap` | 로봇의 몸 (모델의 충돌 모양 전부를 바닥에 비춘 다각형) 과 둘레까지의 틈 | 없음 (nav2 의 footprint) | O |
 | `srf_gym/world.py` | `WarpWorld` · `CpuWorld` | MJCF 하나를 N 개로 돌린다. CPU 는 답 맞추기와 디버그용 | SimulationContext | O |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | RSL-RL `OnPolicyRunner` 를 부른다: 체크포인트 · 중간 채점 · 이어 배우기 | isaaclab_rl 의 train.py · RslRlVecEnvWrapper | O |
 | `srf_gym/evaluate.py` | `BaseEvaluation` | 세상마다 한 판. 정책과 견줄 상대를 같은 자로 | play.py 에 없는 것 | O |

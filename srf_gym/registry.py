@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from .configclass import override, update
+from .configclass import missing, override, update
 
 _specs = {}
 
@@ -30,7 +30,10 @@ class Task:
             if not params.is_dir():
                 raise FileNotFoundError(f"{params.parent.name}/params 가 없다: 무엇으로 배웠는지 모르는 run 은 읽지 않는다")
             for cfg, name in ((env, "env"), (agent, "agent")):
-                update(cfg, yaml.safe_load((params / f"{name}.yaml").read_text(encoding="utf-8")))
+                values = yaml.safe_load((params / f"{name}.yaml").read_text(encoding="utf-8"))
+                if absent := missing(cfg, values):
+                    raise KeyError(f"{params.parent.name}/params/{name}.yaml 에 없는 이름: {', '.join(absent)}. 배운 뒤에 생긴 값이다: 그 run 이 쓴 값을 적어 넣는다")
+                update(cfg, values)
         if play:
             env = env.play()
         override({"env": env, "agent": agent}, overrides)

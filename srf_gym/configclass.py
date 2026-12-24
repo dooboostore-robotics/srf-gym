@@ -60,6 +60,17 @@ def update(cfg, values, path=""):
         setattr(cfg, name, value)
 
 
+def missing(cfg, values, path=""):
+    """cfg 에는 있는데 values 에는 없는 이름들."""
+    out = []
+    for name, value in items(cfg):
+        if name not in values:
+            out.append(path + name)
+        elif dataclasses.is_dataclass(value):
+            out += missing(value, values[name], f"{path}{name}.")
+    return out
+
+
 def override(cfgs, arguments):
     """cfgs: {"env": …, "agent": …}. arguments: ["env.scene.num_envs=16", …]"""
     for argument in arguments:

@@ -11,6 +11,7 @@
 | `srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
 | `srf_gym/terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 |
 | `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `ContactSensor` |
+| `srf_gym/footprint.py` | 로봇의 몸: 모델의 충돌 모양 전부를 바닥에 비춘 다각형, 둘레까지의 틈 |
 | `srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |

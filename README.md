@@ -11,6 +11,7 @@ A Python package, `srf_gym`. It knows no task, reward or robot: those live in th
 | `srf_gym/configclass.py` · `registry.py` | Settings are classes, changed with `env.x.y=value`; `register(id, entry_point, kwargs)` names a task's classes |
 | `srf_gym/terms.py` | Named terms: observation, action, reward, termination, event |
 | `srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `ContactSensor` |
+| `srf_gym/footprint.py` | The robot's body on the floor, from every collision shape of the model, and the gap to what is around it |
 | `srf_gym/world.py` | One MJCF, N times: `WarpWorld` (GPU, mujoco-warp) and `CpuWorld` (to check it) behind one interface |
 | `srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, checkpoints, a score at each checkpoint, resume |

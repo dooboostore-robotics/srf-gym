@@ -9,7 +9,7 @@ import torch
 import yaml
 from srf_gym.control import VelocityProfile, approach
 from srf_gym.agents.base_agent import ActorCfg, BaseAgentCfg, CriticCfg, PPOCfg
-from srf_gym.configclass import configclass, override, to_yaml, update
+from srf_gym.configclass import configclass, missing, override, to_yaml, update
 from srf_gym.envs.base_env import BaseEnv
 from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.export import PolicyFolder
@@ -99,6 +99,7 @@ class CfgTest(unittest.TestCase):
         again = CartEnvCfg()
         update(again, yaml.safe_load(to_yaml(cfg)))
         self.assertEqual((again, again.scene.num_envs, again.episode_length_s), (cfg, 16, 3))
+        self.assertEqual(missing(cfg, {**yaml.safe_load(to_yaml(cfg)), "scene": {"num_envs": 1}}), ["scene.path", "scene.contacts", "scene.constraints"])
         for wrong, error in (("env.scene.num_env=1", KeyError), ("env.scen.num_envs=1", KeyError), ("env.seed=one", TypeError), ("agent.seed=1", ValueError), ("env.seed", ValueError)):
             with self.assertRaises(error):
                 override({"env": cfg}, [wrong])
