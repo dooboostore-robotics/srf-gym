@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import onnx
 import torch
 import yaml
 
@@ -37,6 +38,10 @@ class PolicyFolder:
         policy = torch.nn.Sequential(model.as_onnx(verbose=False), type(actions)(actions.terms)).cpu().eval()
         size, onnx_path = env.observations[group].size, self.path / "policy.onnx"
         torch.onnx.export(policy, (torch.zeros(1, size),), onnx_path, opset_version=18, input_names=["obs"], output_names=["actions"], external_data=False, verbose=False)
+        graph = onnx.load(onnx_path)
+        for node in graph.graph.node:  # torch 가 노드마다 파이썬 파일의 경로를 적는다: 배운 사람의 폴더 이름이 정책에 남는다
+            del node.metadata_props[:]
+        onnx.save(graph, onnx_path)
         normalizer = policy[0].obs_normalizer
         mean, std = normalizer.mean.flatten(), normalizer.std.flatten() + normalizer.eps  # 망이 실제로 나누는 값
         meta = {

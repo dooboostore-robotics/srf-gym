@@ -239,6 +239,9 @@ class TrainTest(unittest.TestCase):
             trained = {"commit": "x", "seed": 1, "steps": 2, "model_sha256": "y"}
             self.assertLess(PolicyFolder(second / "policy").export(trainer.policy, trainer.env, "policy", "cart", trained, [{"raw": {"x": 0.5}, "observation": [0.5, 0.2]}]), 1e-4)
             self.assertEqual(sorted(p.name for p in (second / "policy").iterdir()), ["policy.onnx", "policy.yaml", "samples.json"])
+            for file in (second / "policy").iterdir():  # 배운 컴퓨터의 경로가 없다
+                for path in (b"/home/", str(Path(torch.__file__).parent).encode(), str(Path(__file__).parents[1]).encode()):
+                    self.assertNotIn(path, file.read_bytes(), file.name)
             sample = json.loads((second / "policy" / "samples.json").read_text())[0]
             meta = yaml.safe_load((second / "policy" / "policy.yaml").read_text())
             self.assertEqual(meta["observations"], [{"name": "x", "size": 1, "unit": "m"}, {"name": "goal", "size": 1, "unit": "m"}])

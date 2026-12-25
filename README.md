@@ -2,7 +2,52 @@ English · [한국어](README_KO.md)
 
 # srf-gym — tools for learning in the simulator
 
-A Python package, `srf_gym`. It knows no task, reward or robot: those live in the projects that use it (`tests/rl_recycling/ml/rl_nav` in srf-examples). The plan is in [docs/plan.md](docs/plan.md), the design in [docs/design.md](docs/design.md) (both Korean).
+**It practises in the simulator first.** Python tools for reinforcement learning: many simulated robots practise at once on the GPU, and what they learned is exported for C++. [See it on the site](https://dooboostore-robotics.github.io/learn).
+
+![Four rooms before training and the same four after training](docs/images/front/hero.gif)
+
+*The same four rooms, left before training and right after 610 rounds of it. Simulation, twice real speed.*
+
+| Many at once | Compare before you trust | Out as ONNX |
+|---|---|---|
+| 1024 rooms on a laptop GPU, about 3,700 steps a second while learning. | Score a policy against a simple baseline, and open the report. | The trained policy leaves as a folder: the network, its settings and sample inputs. |
+
+## Try it: a cart that learns
+
+The tests train a small cart for a few rounds, continue from a checkpoint, and export the result. The last lines:
+
+```bash
+.venv/bin/python -m unittest discover -s tests > /dev/null
+```
+
+```text
+Ran 13 tests in 4.822s
+
+OK
+```
+
+[Set up](#set-up) needs a Python environment that already has torch and mujoco-warp. The driving task in the picture is [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav). No policy has run on a real robot yet.
+
+## What is inside
+
+A Python package, `srf_gym`. It knows no task, reward or robot: those live in the projects that use it (`tests/rl_recycling/ml/rl_nav` in srf-examples). The plan is in [docs/plan.md](docs/plan.md), the design in [docs/design.md](docs/design.md).
+
+## Flow
+
+```mermaid
+flowchart LR
+    T["task<br/>env · reward · agent"] --> TR["train<br/>RSL-RL PPO"]
+    W["MJCF world<br/>× N on the GPU"] --> TR
+    TR --> C["checkpoint"]
+    C --> E["evaluate<br/>against a baseline"]
+    C --> X["export"]
+    E --> R["report.html"]
+    X --> P["policy folder<br/>for C++"]
+```
+
+Parts, one step, one training run, and the policy folder field by field: [architecture](docs/architecture.md).
+
+## Contents
 
 | File | What it is |
 |---|---|
@@ -45,6 +90,18 @@ A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every
 The script makes `.venv`, reads the big packages from that venv without changing it, and stops if pip wants to download torch, MuJoCo or Warp again.
 
 `tests/compare_pick.py` replays a pick recorded by the C++ simulator and compares CPU, Warp and the arm profile.
+
+## Measured
+
+On a laptop (RTX 5060 Laptop 8 GB) that was running other work too, 2026-12-23 and 24, with the driving task of `tests/rl_recycling/ml/rl_nav`: 1024 worlds, 24 steps each, a 360-ray lidar, 2 ms physics, 10 actions a second.
+
+| | |
+|---|---|
+| Training speed, network and rewards included | 3,700–3,800 environment steps per second in the middle of a run, 4,850 at best, 2,200 in the slow tenth of one run |
+| 15 million steps (610 iterations) | a little over an hour at that speed |
+| torch against ONNX | the export stops the run above 1e-4 |
+
+The other task, picking, has not been trained yet. How good the driving policy is: [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav).
 
 ## License
 

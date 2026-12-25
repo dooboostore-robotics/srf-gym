@@ -2,7 +2,52 @@
 
 # srf-gym — 시뮬레이터 안에서 배우는 도구
 
-파이썬 패키지 `srf_gym`. 과제 · 보상 · 로봇 이름은 하나도 없다: 그것은 이 도구를 쓰는 프로젝트 (srf-examples 의 `tests/rl_recycling/ml/rl_nav`) 에 있다. 할 일은 [docs/plan.md](docs/plan.md), 설계는 [docs/design.md](docs/design.md).
+**연습은 시뮬레이터에서 먼저.** 강화학습을 하는 Python 도구다. 시뮬레이션 로봇 여럿이 GPU에서 한꺼번에 연습하고, 배운 것을 C++용으로 내보낸다. [소개 페이지](https://dooboostore-robotics.github.io/learn).
+
+![배우기 전의 방 넷과 배운 뒤의 같은 방 넷](docs/images/front/hero.gif)
+
+*같은 방 넷. 왼쪽은 배우기 전, 오른쪽은 610번 되풀이해 배운 뒤다. 시뮬레이션이고 두 배 빠르게 틀었다.*
+
+| 한꺼번에 많이 | 믿기 전에 견준다 | ONNX로 나온다 |
+|---|---|---|
+| 노트북 GPU에서 방 1024개를 돌린다. 배우는 동안 1초에 3,700걸음쯤이다. | 배운 정책을 단순한 기준과 견줘 채점하고, 보고서를 열어 본다. | 배운 정책은 폴더 하나로 나온다. 신경망과 설정, 견줘 볼 입력 예가 들어 있다. |
+
+## 해 보기: 배우는 수레
+
+시험 프로그램이 작은 수레를 몇 번 가르치고, 저장한 곳에서 이어 배우고, 결과를 내보낸다. 마지막 줄은 이렇다:
+
+```bash
+.venv/bin/python -m unittest discover -s tests > /dev/null
+```
+
+```text
+Ran 13 tests in 4.822s
+
+OK
+```
+
+[준비](#준비)에는 torch와 mujoco-warp가 이미 깔린 Python 환경이 필요하다. 그림의 주행 과제는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav)다. 배운 정책을 진짜 로봇에서 돌려 본 적은 아직 없다.
+
+## 무엇이 들어 있나
+
+파이썬 패키지 `srf_gym`. 과제 · 보상 · 로봇 이름은 하나도 없다: 그것은 이 도구를 쓰는 프로젝트 (srf-examples 의 `tests/rl_recycling/ml/rl_nav`) 에 있다. 할 일은 [docs/plan.md](docs/plan_KO.md), 설계는 [docs/design.md](docs/design_KO.md).
+
+## 흐름
+
+```mermaid
+flowchart LR
+    T["과제<br/>환경 · 보상<br/>· 학습자"] --> TR["배우기<br/>RSL-RL PPO"]
+    W["MJCF 세상<br/>GPU 에서<br/>N 개"] --> TR
+    TR --> C["체크포인트"]
+    C --> E["채점<br/>견줄 상대와"]
+    C --> X["내보내기"]
+    E --> R["report.html"]
+    X --> P["정책 폴더<br/>C++ 이 읽음"]
+```
+
+부분 · 한 걸음 · 학습 한 번 · 정책 폴더의 칸: [architecture](docs/architecture_KO.md).
+
+## 내용
 
 | 파일 | 무엇 |
 |---|---|
@@ -45,6 +90,18 @@ run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (
 `.venv` 를 만들고, 큰 묶음은 그 venv 에서 읽기만 한다 (고치지 않는다). pip 이 torch · MuJoCo · Warp 를 다시 받으려 하면 멈춘다.
 
 `tests/compare_pick.py` 는 C++ 시뮬레이터가 적은 집기 한 번을 다시 돌려 CPU · Warp · 팔 프로파일을 견준다.
+
+## 잰 값
+
+다른 일도 돌던 노트북 (RTX 5060 Laptop 8 GB), 2026-12-23 · 24, `tests/rl_recycling/ml/rl_nav` 의 주행 과제: 세상 1024 개 × 24 걸음, 라이다 360 줄, 물리 2 ms, 행동은 초당 10 번.
+
+| | |
+|---|---|
+| 배우는 빠르기 (망 · 보상까지) | 가운데값 초당 3,700–3,800 환경 걸음, 가장 빠를 때 4,850, 한 run 의 느린 10 % 는 2,200 |
+| 1,500 만 걸음 (610 iteration) | 그 빠르기로 한 시간 조금 넘게 |
+| torch 와 ONNX | 1e-4 넘게 다르면 내보내기가 멈춘다 |
+
+다른 과제인 집기는 아직 안 배웠다. 주행 정책이 얼마나 잘하는지는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav).
 
 ## License
 

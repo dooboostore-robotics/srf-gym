@@ -1,67 +1,69 @@
-# srf-gym 계획
+English · [한국어](plan_KO.md)
 
-2026-12-23. 사용자와 같이 보면서 만든다. 여기 적은 것은 **할 일 후보**이고 정한 설계가 아니다. 코드는 1 단계 (파이썬 패키지 `srf_gym` · `tests/rl_recycling/ml/rl_nav`) 까지 있다.
+# srf-gym plan
 
-## 짜임 (사용자가 정함, 2026-12-23)
+2026-12-23. Built together with the user. What is written here is **candidate work**, not a settled design. Code exists up to stage 1 (the Python package `srf_gym` · `tests/rl_recycling/ml/rl_nav`).
 
-도구 · 학습 · 미션을 셋으로 나눈다. 의존은 아래에서 위로만 간다.
+## Layout (decided by the user, 2026-12-23)
 
-| 자리 | 무엇 | 내는 것 |
+Tools, training and mission are three separate things. Dependencies go only upwards in this table.
+
+| Place | What | What comes out |
 |---|---|---|
-| `libs/srf-gym` | **학습 도구만** (클래스들). RL · teacher (teacher–student) 등 알고리즘, 환경을 설정하는 틀, 여러 환경 돌리기, iteration · epoch 같은 학습 고리, 체크포인트 · 보고서 · ONNX 내보내기. Isaac Lab 을 참고한다. **과제 · 보상 · 로봇 이름은 하나도 없다** | 라이브러리 |
-| `tests/rl_recycling/ml/rl_nav` · `tests/rl_recycling/ml/rl_pick` | 도구를 써서 **배우는 프로젝트**. 환경 · 관측 · 행동 · **보상 함수** · 흔들기 · 끝나는 조건 · 설정이 프로젝트마다 여기 있다 | 도는 중간중간과 끝에 체크포인트 `*.pt` · `report.html`, 내보내기로 `*.onnx` |
-| `tests/rl_recycling` | 분리수거 미션을 **실제로 해 보는 곳**. ONNX 를 돌리는 nav 컨트롤러 플러그인 · 집기 (안: 물건 앞까지와 나르기는 MoveIt 그대로, 마지막 집는 구간만 RL → ArmServoNode. 설계서에서 확정). **정책 켜기 / 끄기**: 끔 = examples/recycling-ws 의 지금 정책, 켬 = 배운 ONNX (주행 · 집기 따로 켠다) | 같은 씨 · 같은 미션으로 견준 표와 보고서 |
+| `libs/srf-gym` | **Training tools only** (classes): algorithms such as RL and teacher (teacher–student), the frame for setting up an environment, running many environments, the training loop with its iterations and epochs, checkpoints · report · ONNX export. Isaac Lab is the reference. **No task, no reward, no robot name in it** | A library |
+| `tests/rl_recycling/ml/rl_nav` · `tests/rl_recycling/ml/rl_pick` | **Projects that learn** with the tools. Each has its own environment, observations, actions, **reward functions**, randomization, end conditions and settings here | Checkpoints `*.pt` · `report.html` along the way and at the end, `*.onnx` by export |
+| `tests/rl_recycling` | **Where the recycling mission is really run**. Nav controller plugin that runs the ONNX · picking (proposal: approach and carrying stay with MoveIt, only the last grasping part is RL → ArmServoNode; settled in the design). **Policy on / off**: off = the present policy of examples/recycling-ws, on = the learned ONNX (driving and picking are switched separately) | Tables and reports comparing the same seed and the same mission |
 
-`examples/recycling-ws` 는 고치지 않는다.
+`examples/recycling-ws` is not changed.
 
-**목적** (사용자, 2026-12-23): 트윈으로 같은 세상을 맞춰 (캘리브레이션) 싱크시키고 → 짐에서 **주행 (컨트롤러)** 과 **매니플레이터 집기 (pick)** 를 강화학습 (RL) 으로 가르치고 → 그것을 넣어 진짜로 돌려 본다.
-**나오는 것**: ONNX 모델 두 개 = `drive.onnx` (주행) · `pick.onnx` (집기). 이름은 후보.
-**지금은 실기기가 없다**: 진짜 자리에 truth 시뮬 (물리값을 숨겨 어긋나게 한 로봇, physical-ai-ws 의 `truth_main.cpp`) 을 세운다. 배우는 쪽은 truth 의 숨긴 값을 보지 않고, 합격은 **truth 에서** 잰다.
-**순서**: srf-twin 의 맞추기가 먼저다. 안 맞는 시뮬에서 배운 것은 진짜에서 안 통한다.
+**Goal** (user, 2026-12-23): match the twin to the same world (calibration) and keep it in sync → teach **driving (the controller)** and **picking with the manipulator (pick)** in the gym by reinforcement learning (RL) → put them in and run them for real.
+**What comes out**: two ONNX models = `drive.onnx` (driving) · `pick.onnx` (picking). The names are candidates.
+**No real robot at hand now**: a truth simulation (a robot whose physical values are hidden and off, `truth_main.cpp` of physical-ai-ws) stands in for the real one. The learning side does not look at the hidden values of truth, and passing is measured **on truth**.
+**Order**: the matching of srf-twin comes first. What is learned in a simulation that does not match does not work on the real robot.
 
-**세상과 임무** (사용자): 분리수거 미션을 그대로 가져온다 — 닫힌 미로 (2.4 × 2.0 m), 바닥의 캔 · 페트병 · 종이팩, 종류별 통 3 개, 길을 막는 상자, 같은 로봇 (손목 D435). 주행과 집기가 한 임무에 다 들어 있고, 지금 방식 (nav2 컨트롤러 · MoveIt · VLA) 이 견줄 상대로 이미 있다. 세상 코드는 `srf-examples/examples/recycling-ws/simulator/world/`: 고치지 않고 불러 쓴다 (못 부르면 옮길 것을 묻는다).
+**World and mission** (user): the recycling mission as it is — a closed maze (2.4 × 2.0 m), cans, PET bottles and cartons on the floor, 3 bins by kind, boxes that block the way, the same robot (wrist D435). Driving and picking are both in one mission, and the present way (nav2 controller · MoveIt · VLA) is already there to compare with. The world code is `srf-examples/examples/recycling-ws/simulator/world/`: use it without changing it (if it cannot be used, ask what to move).
 
-## 정해짐 (사용자, 2026-12-23)
+## Decided (user, 2026-12-23)
 
-- 비교는 켬 · 끔 모두 라이다를 켠다 (`lidar+camera`).
-- 단단한 물건으로 배우고, 찌그러지는 물건에서도 잰다.
-- 첫 판의 집게는 미션이 닫는다 (정책은 "닫을 때" 만).
-- 학습용 파이썬 환경을 gym 전용으로 하나. 받는 것: onnx · onnxscript · rsl_rl · tensordict 와 딸린 것 (약 120 MB). 이미 깔린 torch · mujoco-warp 는 다시 받지 않는다.
-- 0 (끼우기) · 1 (도구) 단계를 시작한다. 설계: [design.md](design.md)
+- The comparison has the lidar on both with the policy on and off (`lidar+camera`).
+- Learn with rigid objects, and measure with squashable ones too.
+- In the first version the mission closes the gripper (the policy only decides "when to close").
+- One Python environment only for the gym. To fetch: onnx · onnxscript · rsl_rl · tensordict and what comes with them (about 120 MB). torch · mujoco-warp, already installed, are not fetched again.
+- Start stages 0 (plugging in) and 1 (tools). Design: [design.md](design.md)
 
-## 정해짐 (사용자, 2026-12-24)
+## Decided (user, 2026-12-24)
 
-- 학습 쪽의 짜임 · 이름 · 실행 방식은 Isaac 방식을 따른다. 다르게 한 것과 까닭은 `tests/rl_recycling/ml/README.md` 의 표에.
-- 보상 항과 무게는 그대로 둔다. 바꾸는 것은 "지금 보상" 과 같은 씨 · 같은 걸음으로 견준 뒤.
-- 상자는 동적 장애물이다: 밀지 않고 멈추거나 돌아간다. 그래서 다음 학습 앞에 넣을 것: 본 상자를 돌아가게 1 Hz 로 다시 나오는 길 (Command), 움직이는 장애물 (켬/끔), 완전히 막혔을 때 서서 기다려도 벌이 안 되는 것.
-- 로봇의 몸은 손으로 적지 않고 모델의 충돌 모양에서 얻는다.
+- Layout, names and the way to run on the training side follow Isaac. What differs, and why, is in the table of `tests/rl_recycling/ml/README.md`.
+- Reward terms and weights stay as they are. Changes come only after a comparison with "the present reward" on the same seed and the same number of steps.
+- Boxes are dynamic obstacles: do not push them, stop or go around. So before the next training, add: a path that is made again at 1 Hz to go around boxes that were seen (Command), moving obstacles (on/off), and no penalty for standing and waiting when the way is fully blocked.
+- The robot's body is not typed in by hand; it comes from the collision shapes of the model.
 
-## 할 것
+## To do
 
-### 1. env — 하나를 돌린다
-- [ ] `reset(seed)` · `step(action)` → 본 것 · 점수 · 끝 (`terminated` / `truncated` 를 나눈다, Gymnasium 과 같게)
-- [ ] 같은 씨 = 같은 결과 확인
-- [ ] 보는 것과 하는 것의 이름 · 단위를 로봇의 토픽과 같게 (`joint_states` · `arm_joint_command` · `cmd_vel` · 손목 카메라)
+### 1. env — run one
+- [ ] `reset(seed)` · `step(action)` → what is seen · score · end (`terminated` / `truncated` separate, as in Gymnasium)
+- [ ] Check same seed = same result
+- [ ] Names and units of what is seen and done the same as the robot's topics (`joint_states` · `arm_joint_command` · `cmd_vel` · wrist camera)
 
-### 2. tasks — 과제
-- [ ] **주행**: 길을 따라가는 컨트롤러 (nav2 controller 의 자리: 길 · 몸 속도 · 라이다 → `cmd_vel`). 길 짜기는 지금 것을 그대로 쓴다
-- [ ] **집기**: 물건 자리 · 관절 (나중에 손목 카메라) → `arm_joint_command`
-- [ ] 시작 자리 · 물건 · 물리값 · 카메라 잡음을 흔들기. 폭은 srf-twin 이 잰 불확실도에서 가져온다
+### 2. tasks — the tasks
+- [ ] **Driving**: a controller that follows a path (the place of the nav2 controller: path · body velocity · lidar → `cmd_vel`). Path planning stays as it is
+- [ ] **Picking**: object position · joints (later the wrist camera) → `arm_joint_command`
+- [ ] Randomize start position · objects · physical values · camera noise. The widths come from the uncertainty srf-twin measured
 
-### 3. vec — 한꺼번에 여럿
-- [ ] 창 없이 여러 개. 속도를 재고 나서 GPU 로 갈지 정한다
+### 3. vec — many at once
+- [ ] Many without a window. Measure the speed, then decide whether to go to the GPU
 
-### 4. 배우기
-- [ ] 모방학습: 리더 · 팔로워 녹화 (.mcap) → 배울 자료
-- [ ] 강화학습 (먼저 한다)
-- [ ] 정책 → ONNX. 지금의 컨트롤러 · 팔 계획기와 **truth 에서 나란히** 견준다: 못 이기면 쓰지 않는다
-- [ ] ONNX 를 읽어 도는 노드 둘: 진짜 로봇과 같은 토픽이라 truth · 진짜에 같은 것을 쓴다. 속도 한도 · 멈춤 (collision_monitor · twist_mux) 은 정책 바깥에 그대로 둔다
+### 4. Learning
+- [ ] Imitation learning: leader · follower recordings (.mcap) → training data
+- [ ] Reinforcement learning (first)
+- [ ] Policy → ONNX. Compare with the present controller and arm planner **side by side on truth**: if it does not win, it is not used
+- [ ] Two nodes that read the ONNX and run it: same topics as the real robot, so the same ones serve truth and the real robot. Speed limits and stopping (collision_monitor · twist_mux) stay outside the policy as they are
 
-리더 · 팔로워 **조종**은 여기가 아니라 [srf-teleop](../../srf-teleop) 에 있다. 여기서는 그 녹화를 쓴다.
+Leader · follower **control** is not here but in [srf-teleop](../../srf-teleop). Here its recordings are used.
 
-## 같이 정할 것
+## To decide together
 
-1. 둘 가운데 먼저 할 것 (추천: 주행 — 보는 것과 하는 것이 적어 길 전체를 빨리 한 번 끝까지 가 볼 수 있다)
-2. 합격선: truth 에서 분리수거 임무를 몇 번 중 몇 번 (물건을 통에 넣은 수 · 상자와 벽에 닿은 수 · 걸린 시간), 지금 방식과 나란히
-3. 배우는 쪽을 파이썬 (PyTorch) 으로 둘지. srf 는 C++ 이라 그러면 둘을 잇는 길이 필요하다
-4. 손목 카메라 영상으로 배울지, 관절 · 물건 자리로 먼저 할지
+1. Which of the two comes first (suggestion: driving — little to see and little to do, so the whole way can be walked once, quickly)
+2. The pass line: how many recycling missions out of how many on truth (objects put in bins · touches of boxes and walls · time taken), next to the present way
+3. Whether the learning side is Python (PyTorch). srf is C++, so then something must connect the two
+4. Learn from the wrist camera image, or first from joints and object position
