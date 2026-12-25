@@ -59,7 +59,7 @@ Tools, training and mission are three separate things. Dependencies go only upwa
 - [ ] Policy → ONNX. Compare with the present controller and arm planner **side by side on truth**: if it does not win, it is not used
 - [ ] Two nodes that read the ONNX and run it: same topics as the real robot, so the same ones serve truth and the real robot. Speed limits and stopping (collision_monitor · twist_mux) stay outside the policy as they are
 
-Leader · follower **control** is not here but in [srf-teleop](../../srf-teleop). Here its recordings are used.
+Leader · follower **control** is not here but in [srf-teleop](https://github.com/dooboostore-robotics/srf-teleop). Here its recordings are used.
 
 ## To decide together
 

@@ -59,7 +59,7 @@
 - [ ] 정책 → ONNX. 지금의 컨트롤러 · 팔 계획기와 **truth 에서 나란히** 견준다: 못 이기면 쓰지 않는다
 - [ ] ONNX 를 읽어 도는 노드 둘: 진짜 로봇과 같은 토픽이라 truth · 진짜에 같은 것을 쓴다. 속도 한도 · 멈춤 (collision_monitor · twist_mux) 은 정책 바깥에 그대로 둔다
 
-리더 · 팔로워 **조종**은 여기가 아니라 [srf-teleop](../../srf-teleop) 에 있다. 여기서는 그 녹화를 쓴다.
+리더 · 팔로워 **조종**은 여기가 아니라 [srf-teleop](https://github.com/dooboostore-robotics/srf-teleop/blob/main/README_KO.md) 에 있다. 여기서는 그 녹화를 쓴다.
 
 ## 같이 정할 것
 
