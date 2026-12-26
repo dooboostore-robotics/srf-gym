@@ -23,6 +23,7 @@ flowchart LR
 | environment | `BaseEnv`, `ActionSet` · `ObservationGroup` · `RewardSet` · `TerminationSet` · `EventSet` | One step for all worlds. The order of the terms is the order of the values in the policy |
 | world | `World` → `WarpWorld`, `CpuWorld` | The same MJCF N times: `step`, `set_state`, `rays`, `touching`, `field` |
 | learner | `Trainer`, `VecEnvAdapter` | RSL-RL `OnPolicyRunner`, checkpoints, resume |
+| learner from labels | `SupervisedTrainer`, `export_onnx` | For tasks with answers instead of rewards. Stands alone: no environment, no RSL-RL |
 | score | `BaseEvaluation` | One episode per world, the same for a policy and for what it is compared with |
 | export | `PolicyFolder` | Checkpoint → ONNX with normalization, network and action limits inside |
 | report | `RunLog`, `Report` | `log.jsonl` and one `report.html` that loads nothing from outside |

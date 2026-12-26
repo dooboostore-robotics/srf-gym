@@ -60,6 +60,7 @@ flowchart LR
 | `srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
+| `srf_gym/supervised.py` | `SupervisedTrainer`: 보상 대신 정답이 달린 그림으로 배운다. 에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록. `export_onnx` 는 두 출력을 견준다 |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
 | `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
 | `srf_gym/report.py` | `log.jsonl` 과 `report.html` 한 장 (밖에서 받는 것 없음) |
@@ -79,6 +80,27 @@ python -m srf_gym.report <run 폴더>
 ```
 
 run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/`.
+
+## 그림을 보고 배우기
+
+그림에서 물건을 찾는 일은 점수를 모으는 것이 아니라 정답을 따라 하는 것이라 환경이 없다. 과제는 넷만 채우고 나머지는 어느 과제나 같다:
+
+```python
+from srf_gym.supervised import SupervisedTrainer
+
+class MyTrainer(SupervisedTrainer):
+    def __init__(self, cfg, run):     # cfg: epochs · lr · weight_decay · ema · seed · device + 과제의 값
+        super().__init__(cfg, run)
+        self.steps = 100              # 한 에폭의 묶음 수
+    def make_net(self): ...           # 망
+    def batches(self, epoch): ...     # 이 에폭의 묶음들 (DataLoader)
+    def loss(self, net, batch): ...   # → 손실, {"이름": 항}
+    def evaluate(self, net, epoch): ...  # → 점수 (클수록 좋다), 기록할 {"이름": 값}, 화면에 찍을 말
+
+MyTrainer(cfg, "runs/v1").learn()     # 다시 부르면 마지막 에폭 다음부터 이어 한다
+```
+
+torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_onnx` 는 onnxruntime 도). 첫 과제는 [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). 정답을 그리고 고치는 곳은 [data-studio](https://github.com/dooboostore-robotics/data-studio).
 
 ## 준비
 

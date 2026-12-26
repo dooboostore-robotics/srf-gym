@@ -5,8 +5,6 @@ import json
 import sys
 from pathlib import Path
 
-from rsl_rl.utils.log_writer import LogWriter
-
 STYLE = """
 .viz-root { color-scheme: light; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e6e6e6; --series-1: #257de0; --series-2: #f47230;
   background: var(--surface); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 1080px; padding: 24px; }
@@ -66,20 +64,9 @@ def table(rows):
     return '<div class="scroll"><table><tr>' + "".join(f"<th>{c}</th>" for c in head) + "</tr>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in body) + "</table></div>"
 
 
-class RunLog(LogWriter):
-    """RSL-RL 의 기록을 log.jsonl 한 줄씩으로. 체크포인트가 생길 때마다 on_checkpoint(경로, iteration)."""
-
-    def __init__(self, log_dir, path, on_checkpoint):
-        self.file, self.on_checkpoint = open(path, "a", buffering=1, encoding="utf-8"), on_checkpoint  # 한 줄마다 적는다: 보고서가 학습 도중에 읽는다
-
-    def add_scalar(self, tag, scalar_value, global_step):
-        self.file.write(json.dumps({"iteration": int(global_step), "tag": tag.lstrip("/"), "value": float(scalar_value)}) + "\n")
-
-    def save_model(self, model_path, it):
-        self.on_checkpoint(model_path, it)
-
-    def stop(self):
-        self.file.close()
+def log_line(iteration, tag, value):
+    """log.jsonl 의 한 줄."""
+    return json.dumps({"iteration": int(iteration), "tag": tag, "value": float(value)}) + "\n"
 
 
 class Report:

@@ -17,8 +17,8 @@ from .configclass import to_yaml
 from .evaluate import summary
 from .export import export
 from .registry import Task
-from .report import Report, RunLog
-from .rsl_rl import VecEnvAdapter
+from .report import Report
+from .rsl_rl import RunLog, VecEnvAdapter
 
 
 class Trainer:

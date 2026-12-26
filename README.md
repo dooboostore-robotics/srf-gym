@@ -60,6 +60,7 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | `srf_gym/world.py` | One MJCF, N times: `WarpWorld` (GPU, mujoco-warp) and `CpuWorld` (to check it) behind one interface |
 | `srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, checkpoints, a score at each checkpoint, resume |
+| `srf_gym/supervised.py` | `SupervisedTrainer`: learning from labelled pictures instead of rewards. Epochs, moving average, checkpoints, resume, log; `export_onnx` compares the two outputs |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
 | `srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
 | `srf_gym/report.py` | `log.jsonl` and one self-contained `report.html` |
@@ -79,6 +80,27 @@ python -m srf_gym.report <run folder>
 ```
 
 A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `report.html`, `policy/`.
+
+## Learning from pictures
+
+Finding objects in a picture has answers to copy, not rewards to collect, so there is no environment here. The task fills in four things; the rest is the same for every task:
+
+```python
+from srf_gym.supervised import SupervisedTrainer
+
+class MyTrainer(SupervisedTrainer):
+    def __init__(self, cfg, run):     # cfg: epochs, lr, weight_decay, ema, seed, device + your own
+        super().__init__(cfg, run)
+        self.steps = 100              # batches in one epoch
+    def make_net(self): ...           # the network
+    def batches(self, epoch): ...     # the batches of this epoch (a DataLoader)
+    def loss(self, net, batch): ...   # → loss, {"name": part}
+    def evaluate(self, net, epoch): ...  # → score (higher is better), {"name": value} for the log, words to print
+
+MyTrainer(cfg, "runs/v1").learn()     # called again it goes on after the last epoch
+```
+
+It needs torch only, not RSL-RL or MuJoCo (and onnxruntime for `export_onnx`). The first task built on it is [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). Labels are drawn and checked in [data-studio](https://github.com/dooboostore-robotics/data-studio).
 
 ## Set up
 

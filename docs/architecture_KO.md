@@ -23,6 +23,7 @@ flowchart LR
 | 환경 | `BaseEnv`, `ActionSet` · `ObservationGroup` · `RewardSet` · `TerminationSet` · `EventSet` | 모든 세상을 한 걸음 나아가게 한다. 항의 차례가 곧 정책 안 값의 차례다 |
 | 세상 | `World` → `WarpWorld`, `CpuWorld` | 같은 MJCF 를 N 벌: `step`, `set_state`, `rays`, `touching`, `field` |
 | 학습기 | `Trainer`, `VecEnvAdapter` | RSL-RL `OnPolicyRunner`, 체크포인트, 이어서 하기 |
+| 정답으로 배우는 학습기 | `SupervisedTrainer`, `export_onnx` | 보상이 아니라 정답이 있는 과제. 따로 선다: 환경도 RSL-RL 도 안 쓴다 |
 | 채점 | `BaseEvaluation` | 세상마다 에피소드 하나, 정책과 견줄 상대에게 똑같이 |
 | 내보내기 | `PolicyFolder` | 체크포인트 → 정규화 · 망 · 행동 한계가 안에 든 ONNX |
 | 보고서 | `RunLog`, `Report` | `log.jsonl` 과, 밖에서 아무것도 불러오지 않는 `report.html` 하나 |
