@@ -12,19 +12,22 @@ English · [한국어](README_KO.md)
 |---|---|---|
 | 1024 rooms on a laptop GPU, about 3,700 steps a second while learning. | Score a policy against a simple baseline, and open the report. | The trained policy leaves as a folder: the network, its settings and sample inputs. |
 
-## Try it: a cart that learns
-
-The tests train a small cart for a few rounds, continue from a checkpoint, and export the result. The last lines:
+## Try it: a cart that learns to hold up a pole
 
 ```bash
-.venv/bin/python -m unittest discover -s tests > /dev/null
+PYTHONPATH=examples .venv/bin/python -m srf_gym.train cart_pole
 ```
 
 ```text
-Ran 13 tests in 4.822s
-
-OK
+[1] 끝까지 세움 0.00 · 넘어짐 1.00 · 끝에 닿음 0.00
+[21] 끝까지 세움 1.00 · 넘어짐 0.00 · 끝에 닿음 0.00
+...
+cart_pole/runs/20261226-222715
 ```
+
+Before training the pole falls in every episode, after 21 rounds it stands in all 32. It took 13 seconds on a MacBook without a GPU. The run folder has `report.html` and the policy.
+
+**To start your own task, copy [examples/cart_pole](examples/cart_pole)**: one Python file and one MJCF world.
 
 [Set up](#set-up) needs a Python environment that already has torch and mujoco-warp. The driving task in the picture is [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav). No policy has run on a real robot yet.
 
@@ -54,8 +57,8 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: a step is action → physics → termination → reward → reset → observation |
 | `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (the learner; what a task must set is `MISSING` and is asked for by name) · `BaseCommand` (what each episode is asked to do) |
 | `srf_gym/configclass.py` · `registry.py` | Settings are classes, changed with `env.x.y=value`; `register(id, entry_point, kwargs)` names a task's classes |
-| `srf_gym/terms.py` | Named terms: observation, action, reward, termination, event |
-| `srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `ContactSensor` |
+| `srf_gym/terms.py` · `common_terms.py` | Named terms: observation, action, reward, termination, event · the ones most tasks need, ready to use: joint position and speed, previous action, depth image, staying alive, sudden change of action, time out |
+| `srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `DepthCamera`, `ContactSensor` |
 | `srf_gym/footprint.py` | The robot's body on the floor, from every collision shape of the model, and the gap to what is around it |
 | `srf_gym/world.py` | One MJCF, N times: `WarpWorld` (GPU, mujoco-warp) and `CpuWorld` (to check it) behind one interface |
 | `srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
@@ -80,6 +83,24 @@ python -m srf_gym.report <run folder>
 ```
 
 A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `report.html`, `policy/`.
+
+## Learning to act from a camera
+
+A `DepthCamera` looks from a `<camera>` of the MJCF. [examples/cart_camera](examples/cart_camera) learns to stop in front of a box that only the camera shows. What differs from a task without a camera:
+
+```python
+eye = DepthCamera(self.world, "eye", 32, 16, groups=(0,), max_range=3.0)
+observations = {"policy": [...], "camera": [depth_image(eye)], "critic": [...]}   # pictures in a group of their own
+
+obs_groups = {"actor": ["policy", "camera"], "critic": ["policy", "critic"]}      # the critic may see the answer, it is used only while learning
+actor = CnnActorCfg(..., cnn_cfg={"output_channels": [8, 16], "kernel_size": [5, 3], "stride": [2, 2], "activation": "elu"})
+```
+
+It took 62 seconds without a GPU. In 32 test episodes the policy stopped within 10 cm of the box every time, standing still did in 16 %.
+
+- Depth only, no color. Every pixel is one ray, so keep the picture small.
+- The picture is a second input of `policy.onnx`, named after its group. The C++ code in srf-examples that runs policies gives only `obs` so far.
+- Checked on the CPU only. The speed on a GPU has not been measured.
 
 ## Learning from pictures
 

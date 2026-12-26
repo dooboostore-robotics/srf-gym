@@ -97,6 +97,7 @@ What training hands to the robot program. The two sides share nothing else.
 | `rate_hz` | number | How often to run it |
 | `observations` | list of `name`, `size`, `unit` | In input order |
 | `actions` | list of `name`, `size`, `unit`, `limit` | `limit` = the larger absolute end of the range |
+| `images` | list of `{name, size, terms, unit}` | Only when the policy sees a camera. `size` is channels, height, width; `name` is the input of the ONNX file. `samples.json` then has `images` too |
 | `normalization` | `inside_onnx`, `mean`, `std` | For the record: the ONNX file already applies it |
 | `onnx_sha256` | string | Of `policy.onnx` |
 | `trained` | `commit`, `seed`, `steps`, `model_sha256` | What it was trained with and in which world |

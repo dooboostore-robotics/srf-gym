@@ -97,6 +97,7 @@ sequenceDiagram
 | `rate_hz` | number | 얼마나 자주 돌리나 |
 | `observations` | `name`, `size`, `unit` 의 목록 | 입력 차례대로 |
 | `actions` | `name`, `size`, `unit`, `limit` 의 목록 | `limit` = 범위의 두 끝 가운데 절댓값이 큰 쪽 |
+| `images` | `{name, size, terms, unit}` 의 목록 | 카메라를 보는 정책에만 있다. `size` 는 채널 · 세로 · 가로, `name` 은 ONNX 파일의 입력 이름. 이때는 `samples.json` 에도 `images` 가 있다 |
 | `normalization` | `inside_onnx`, `mean`, `std` | 적어 두는 것일 뿐: ONNX 파일이 이미 적용한다 |
 | `onnx_sha256` | string | `policy.onnx` 의 것 |
 | `trained` | `commit`, `seed`, `steps`, `model_sha256` | 무엇으로, 어느 세상에서 배웠나 |

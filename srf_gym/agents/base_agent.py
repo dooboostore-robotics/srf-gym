@@ -15,6 +15,13 @@ class ActorCfg:
 
 
 @configclass
+class CnnActorCfg(ActorCfg):
+    """영상 묶음도 보는 정책 (obs_groups 의 actor 에 그 묶음 이름을 더한다)."""
+    class_name = "CNNModel"
+    cnn_cfg: dict = MISSING     # 예: {"output_channels": [16, 32], "kernel_size": [5, 3], "stride": [2, 2], "activation": "elu"}
+
+
+@configclass
 class CriticCfg:
     class_name = "MLPModel"
     hidden_dims: list = MISSING

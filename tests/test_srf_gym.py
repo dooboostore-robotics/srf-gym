@@ -1,5 +1,6 @@
 """.venv/bin/python -m unittest discover -s tests"""
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,9 +13,12 @@ from srf_gym.agents.base_agent import ActorCfg, BaseAgentCfg, CriticCfg, PPOCfg
 from srf_gym.configclass import configclass, missing, override, to_yaml, update
 from srf_gym.envs.base_env import BaseEnv
 from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
-from srf_gym.export import PolicyFolder
+from srf_gym.common_terms import action_change, alive, joint_position, joint_velocity, previous_action
+from srf_gym.export import PolicyFolder, export
+from srf_gym.registry import Task
 from srf_gym.report import HEALTH, Report
-from srf_gym.terms import ActionTerm, EventTerm, ObservationTerm, RewardTerm, TerminationTerm
+from srf_gym.sensors import DepthCamera
+from srf_gym.terms import ActionTerm, EventTerm, ObservationGroup, ObservationTerm, RewardTerm, TerminationTerm
 from srf_gym.train import Trainer
 from srf_gym.world import CpuWorld, WarpWorld, model_sha256
 
@@ -153,6 +157,24 @@ class EnvTest(unittest.TestCase):
                 self.assertEqual([float(log[f"action/{name}"]) for name in ("size", "edge")], [1.0, 1.0])
         self.assertTrue(hit_wall and timed_out)
 
+    def test_common_terms(self):
+        env = CartEnv(cart_world())
+        env.reset()
+        env.step(torch.full((4, 1), -1.0))  # −0.5 m/s
+        self.assertEqual(action_change(env).tolist(), [0.25] * 4)  # 0 → −0.5, 범위의 반은 1
+        self.assertTrue(torch.allclose(alive(env), torch.full((4,), 0.1)))
+        for term, want in ((joint_position([0], "m"), env.world.qpos), (joint_velocity([0], "m/s"), env.world.qvel), (previous_action(1), env.action)):
+            self.assertTrue(torch.equal(term.function(env), want))
+        env.step(torch.full((4, 1), -1.0))
+        self.assertEqual(action_change(env).tolist(), [0.0] * 4)
+
+    def test_values_and_pictures_do_not_mix(self):
+        value, picture, small = (ObservationTerm("t", size, "", None) for size in (2, (1, 4, 4), (1, 2, 2)))
+        self.assertEqual((ObservationGroup([value, value]).size, ObservationGroup([picture, picture]).size), (4, (2, 4, 4)))
+        for terms in ([value, picture], [picture, small]):
+            with self.assertRaises(ValueError):
+                ObservationGroup(terms)
+
     def test_wrong_observation_size_is_refused(self):
         env = CartEnv(cart_world())
         env.observations["policy"].terms[0].size = 2
@@ -194,6 +216,56 @@ class WorldTest(unittest.TestCase):
         others = [world.wp.full(n, 0, dtype=int, device="cuda:0") for n in (2, 8, 24) for _ in range(8)]  # skip · geom · normal 의 크기
         self.assertTrue(torch.equal(look(), before))
         self.assertTrue(all((a.numpy() == 0).all() for a in others))
+
+
+class CameraTest(unittest.TestCase):
+    """앞 1 m 에 벽, 오른쪽 위에 상자 하나. 카메라는 body 에서 비켜 달렸고 body 는 90° 돌아 있다."""
+    SCENE = """<mujoco><worldbody>
+    <body name="head" pos="0 0 1" quat="0.7071067811865476 0 0 0.7071067811865476"><joint type="slide" axis="0 1 0"/><geom type="sphere" size="0.02" group="1"/>
+    <camera name="eye" pos="0.3 0 0" xyaxes="0 -1 0 0 0 1" fovy="90"/></body>
+    <geom name="wall" type="box" size="5 0.1 5" pos="0 1.4 0"/><geom name="box" type="box" size="0.1 0.05 0.1" pos="0.4 0.85 1.4"/>
+    </worldbody></mujoco>"""
+
+    def look(self, world):
+        camera = DepthCamera(world, "eye", 8, 6, (0,), 3.0)
+        world.set_state(torch.ones(2, dtype=torch.bool), torch.tensor([[0.0], [0.5]]), torch.zeros(2, 1))
+        return camera.read()
+
+    def check(self, seen):
+        self.assertEqual(tuple(seen.shape), (2, 1, 6, 8))
+        first = seen[0, 0]
+        self.assertTrue(torch.allclose(first[3:], torch.full((3, 8), 1.0), atol=1e-4))  # 비스듬한 줄도 앞으로 잰 거리는 같다
+        near = first < 0.9
+        self.assertTrue(near[:3, 4:].any() and not near[:, :4].any() and not near[3:].any())  # 오른쪽 위에만
+        self.assertAlmostEqual(float(first[near].min()), 0.5, places=4)
+
+    def test_depth_is_where_it_should_be(self):
+        model = mujoco.MjModel.from_xml_string(self.SCENE)
+        cpu = self.look(CpuWorld(model, 2))
+        self.check(cpu)
+        self.assertFalse(torch.equal(cpu[0], cpu[1]))  # 옆으로 간 세상은 다르게 본다
+        self.assertTrue(torch.allclose(cpu, self.look(WarpWorld(model, 2, 4, 8, device="cpu")), atol=1e-4))
+
+
+class ExampleTest(unittest.TestCase):
+    def test_a_policy_that_sees_learns_and_leaves(self):
+        """examples/ 의 두 과제: 한두 번 배우고 정책 폴더로 나온다. 영상도 ONNX 의 입력이다."""
+        sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+        for name, inputs in (("cart_pole", ["obs"]), ("cart_camera", ["obs", "camera"])):
+            task = Task(name)
+            cfg, agent = task.cfgs(["env.device=cpu", "env.scene.num_envs=4", "agent.num_steps_per_env=8"])
+            with tempfile.TemporaryDirectory() as folder:
+                trainer = Trainer(task.env(cfg), agent, folder)
+                trainer.learn(2)
+                self.assertLess(export(trainer.policy, task.env(cfg.play()), task, 1, 2, Path(folder) / "policy"), 1e-4)
+                meta = yaml.safe_load((Path(folder) / "policy" / "policy.yaml").read_text())
+                self.assertEqual([i["name"] for i in meta.get("images", [])], inputs[1:])
+                sample = json.loads((Path(folder) / "policy" / "samples.json").read_text())[0]
+                import onnxruntime
+                session = onnxruntime.InferenceSession(Path(folder) / "policy" / "policy.onnx", providers=["CPUExecutionProvider"])
+                self.assertEqual([i.name for i in session.get_inputs()], inputs)
+                seen = {"obs": [sample["observation"]]} | {k: [v] for k, v in sample.get("images", {}).items()}
+                self.assertEqual(sample["action"], session.run(None, {k: torch.tensor(v).numpy() for k, v in seen.items()})[0][0].tolist())
 
 
 class ModelHashTest(unittest.TestCase):

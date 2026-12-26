@@ -8,9 +8,9 @@ import torch
 @dataclass
 class ObservationTerm:
     name: str
-    size: int
+    size: int | tuple  # 값의 수. 영상이면 (채널, 세로, 가로)
     unit: str  # 단위가 섞였거나 없으면 ""
-    function: Callable  # env → (세상, size)
+    function: Callable  # env → (세상, size) · 영상이면 (세상, 채널, 세로, 가로)
 
 
 @dataclass
@@ -44,14 +44,20 @@ class EventTerm:
 
 
 class ObservationGroup:
+    """값들의 묶음 또는 영상들의 묶음. 영상은 채널로 쌓는다 (크기가 같아야 한다). 둘을 한 묶음에 섞지 못한다."""
+
     def __init__(self, terms):
-        self.terms, self.size = terms, sum(t.size for t in terms)
+        self.terms, self.image = terms, isinstance(terms[0].size, tuple)
+        if any(isinstance(t.size, tuple) != self.image or (self.image and t.size[1:] != terms[0].size[1:]) for t in terms):
+            raise ValueError(f"관측 {', '.join(t.name for t in terms)}: 값과 영상, 크기가 다른 영상은 다른 묶음에 둔다")
+        self.size = (sum(t.size[0] for t in terms), *terms[0].size[1:]) if self.image else sum(t.size for t in terms)
 
     def __call__(self, env):
         values = [t.function(env) for t in self.terms]
         for term, value in zip(self.terms, values):
-            if value.shape != (env.num_envs, term.size):
-                raise ValueError(f"관측 {term.name}: 크기 {tuple(value.shape)}, 적은 것은 {(env.num_envs, term.size)}")
+            want = (env.num_envs, *(term.size if self.image else (term.size,)))
+            if value.shape != want:
+                raise ValueError(f"관측 {term.name}: 크기 {tuple(value.shape)}, 적은 것은 {want}")
         return torch.cat(values, dim=1)
 
 

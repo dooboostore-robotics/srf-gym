@@ -12,19 +12,22 @@
 |---|---|---|
 | 노트북 GPU에서 방 1024개를 돌린다. 배우는 동안 1초에 3,700걸음쯤이다. | 배운 정책을 단순한 기준과 견줘 채점하고, 보고서를 열어 본다. | 배운 정책은 폴더 하나로 나온다. 신경망과 설정, 견줘 볼 입력 예가 들어 있다. |
 
-## 해 보기: 배우는 수레
-
-시험 프로그램이 작은 수레를 몇 번 가르치고, 저장한 곳에서 이어 배우고, 결과를 내보낸다. 마지막 줄은 이렇다:
+## 해 보기: 막대를 세우는 수레
 
 ```bash
-.venv/bin/python -m unittest discover -s tests > /dev/null
+PYTHONPATH=examples .venv/bin/python -m srf_gym.train cart_pole
 ```
 
 ```text
-Ran 13 tests in 4.822s
-
-OK
+[1] 끝까지 세움 0.00 · 넘어짐 1.00 · 끝에 닿음 0.00
+[21] 끝까지 세움 1.00 · 넘어짐 0.00 · 끝에 닿음 0.00
+...
+cart_pole/runs/20261226-222715
 ```
+
+배우기 전에는 판마다 막대가 넘어지고, 21 번 배우면 32 판 모두 끝까지 선다. GPU 없는 맥북에서 13 초 걸렸다. run 폴더에 `report.html` 과 정책이 있다.
+
+**새 과제는 [examples/cart_pole](examples/cart_pole) 을 베껴 시작한다**: 파이썬 파일 하나와 MJCF 세상 하나다.
 
 [준비](#준비)에는 torch와 mujoco-warp가 이미 깔린 Python 환경이 필요하다. 그림의 주행 과제는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav)다. 배운 정책을 진짜 로봇에서 돌려 본 적은 아직 없다.
 
@@ -54,8 +57,8 @@ flowchart LR
 | `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: 한 걸음은 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 |
 | `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
 | `srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
-| `srf_gym/terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 |
-| `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `ContactSensor` |
+| `srf_gym/terms.py` · `common_terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 · 과제마다 쓰는 것은 만들어 두었다: 관절 자리와 속도 · 앞 행동 · 뎁스 영상 · 버틴 시간 · 갑자기 바뀐 행동 · 시간 초과 |
+| `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `DepthCamera` · `ContactSensor` |
 | `srf_gym/footprint.py` | 로봇의 몸: 모델의 충돌 모양 전부를 바닥에 비춘 다각형, 둘레까지의 틈 |
 | `srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
@@ -80,6 +83,24 @@ python -m srf_gym.report <run 폴더>
 ```
 
 run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/`.
+
+## 카메라를 보고 움직이기 배우기
+
+`DepthCamera` 는 MJCF 의 `<camera>` 자리에서 본다. [examples/cart_camera](examples/cart_camera) 는 카메라로만 보이는 상자 앞에 가서 서는 것을 배운다. 카메라 없는 과제와 다른 것:
+
+```python
+eye = DepthCamera(self.world, "eye", 32, 16, groups=(0,), max_range=3.0)
+observations = {"policy": [...], "camera": [depth_image(eye)], "critic": [...]}   # 영상은 제 묶음에
+
+obs_groups = {"actor": ["policy", "camera"], "critic": ["policy", "critic"]}      # critic 은 답을 봐도 된다: 배울 때만 쓴다
+actor = CnnActorCfg(..., cnn_cfg={"output_channels": [8, 16], "kernel_size": [5, 3], "stride": [2, 2], "activation": "elu"})
+```
+
+GPU 없이 62 초 걸렸다. 채점 32 판에서 배운 정책은 모두 상자 10 cm 안에 섰고, 가만히 있으면 16 % 다.
+
+- 뎁스만 있고 색은 없다. 화소 하나가 광선 하나라 그림은 작게 한다.
+- 영상은 `policy.onnx` 의 둘째 입력이고 이름은 묶음 이름이다. 정책을 돌리는 srf-examples 의 C++ 코드는 아직 `obs` 만 준다.
+- CPU 에서만 확인했다. GPU 에서의 빠르기는 재지 않았다.
 
 ## 그림을 보고 배우기
 

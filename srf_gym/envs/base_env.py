@@ -34,6 +34,7 @@ class BaseEnv:
         self.observations = {name: ObservationGroup(terms) for name, terms in observations.items()}
         self.rewards, self.terminations, self.events = RewardSet(rewards), TerminationSet(terminations), EventSet(events)
         self.action = torch.zeros(self.num_envs, self.actions.size, device=self.device)  # 진짜 단위
+        self.previous = self.action.clone()  # 바로 앞 행동
         self.sums = {t.name: torch.zeros(self.num_envs, device=self.device) for t in rewards}
 
     def apply_action(self, tick):
@@ -65,7 +66,7 @@ class BaseEnv:
 
     def _reset(self, mask):
         self.steps[mask] = 0
-        self.action[mask] = 0.0
+        self.action[mask] = self.previous[mask] = 0.0
         for total in self.sums.values():
             total[mask] = 0.0
         self.events(self, mask)
@@ -76,12 +77,12 @@ class BaseEnv:
 
     def step(self, raw):
         """raw: 망의 출력. 돌려주는 것: 관측 · 보상 · terminated · truncated · 기록 (끝난 세상들의 평균)."""
-        before, self.action = self.action, self.actions(raw)
+        self.previous, self.action = self.action, self.actions(raw)
         half, going = (self.actions.high - self.actions.low) / 2, self.steps > 0
         health = {  # 망이 한계에 붙어 끝 값만 내는지 (보고서가 늘 보인다). 섞은 흔들기까지 든 값이다
             "action/size": raw.abs().mean(),
             "action/edge": (raw.abs() > 0.95).float().mean(),
-            "action/change": ((self.action - before).abs() / half)[going].mean() if going.any() else raw.new_zeros(()),
+            "action/change": ((self.action - self.previous).abs() / half)[going].mean() if going.any() else raw.new_zeros(()),
         }
         for tick in range(self.cfg.ticks):
             self.apply_action(tick)
