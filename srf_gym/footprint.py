@@ -17,6 +17,8 @@ def corners(model, data, geom):
         local = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * size
     elif kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
         local = np.concatenate([np.c_[circle * size[0], np.full(32, z)] for z in (-size[1], size[1])])
+    elif kind == mujoco.mjtGeom.mjGEOM_ELLIPSOID:  # 둥근 바퀴: 그것을 감싸는 원기둥으로 (계획기의 몸과 같게)
+        local = np.concatenate([np.c_[circle * size[:2], np.full(32, z)] for z in (-size[2], size[2])])
     elif kind == mujoco.mjtGeom.mjGEOM_SPHERE:
         return data.geom_xpos[geom] + np.c_[circle * size[0], np.zeros(32)]  # 바닥에 비추면 어느 쪽에서나 원
     else:

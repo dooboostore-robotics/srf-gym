@@ -99,7 +99,7 @@ actor = CnnActorCfg(..., cnn_cfg={"output_channels": [8, 16], "kernel_size": [5,
 GPU 없이 62 초 걸렸다. 채점 32 판에서 배운 정책은 모두 상자 10 cm 안에 섰고, 가만히 있으면 16 % 다.
 
 - 뎁스만 있고 색은 없다. 화소 하나가 광선 하나라 그림은 작게 한다.
-- 영상은 `policy.onnx` 의 둘째 입력이고 이름은 묶음 이름이다. 정책을 돌리는 srf-examples 의 C++ 코드는 아직 `obs` 만 준다.
+- 영상은 `policy.onnx` 의 둘째 입력이고 이름은 묶음 이름이다. 정책을 돌리는 srf-examples 의 C++ 코드도 `policy.yaml` 의 `images` 차례대로 영상을 준다.
 - CPU 에서만 확인했다. GPU 에서의 빠르기는 재지 않았다.
 
 ## 그림을 보고 배우기

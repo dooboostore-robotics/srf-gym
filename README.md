@@ -99,7 +99,7 @@ actor = CnnActorCfg(..., cnn_cfg={"output_channels": [8, 16], "kernel_size": [5,
 It took 62 seconds without a GPU. In 32 test episodes the policy stopped within 10 cm of the box every time, standing still did in 16 %.
 
 - Depth only, no color. Every pixel is one ray, so keep the picture small.
-- The picture is a second input of `policy.onnx`, named after its group. The C++ code in srf-examples that runs policies gives only `obs` so far.
+- The picture is a second input of `policy.onnx`, named after its group. The C++ code in srf-examples that runs policies gives the pictures too, in the order of `images` in `policy.yaml`.
 - Checked on the CPU only. The speed on a GPU has not been measured.
 
 ## Learning from pictures
