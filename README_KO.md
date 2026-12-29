@@ -64,6 +64,8 @@ flowchart LR
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
 | `srf_gym/supervised.py` | `SupervisedTrainer`: 보상 대신 정답이 달린 그림으로 배운다. 에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록. `export_onnx` 는 두 출력을 견준다 |
+| `srf_gym/detect/` | 내 그림으로 배우는 물체 검출기: 망 · 손실 · 읽기 · 학습 · 내보내기 · 채점, 클래스마다 파일 하나. 종류의 이름은 과제가 준다 |
+| `srf_gym/synthetic/` | 프로그램이 그린 그림을 카메라 사진처럼: `photo` (렌즈 · 센서 · JPEG) 와 `PictureSet` (나눠 만들고, 멈췄다 이어 만든다) |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
 | `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
 | `srf_gym/report.py` | `log.jsonl` 과 `report.html` 한 장 (밖에서 받는 것 없음) |
@@ -122,6 +124,8 @@ MyTrainer(cfg, "runs/v1").learn()     # 다시 부르면 마지막 에폭 다음
 ```
 
 torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_onnx` 는 onnxruntime 도). 첫 과제는 [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). 정답을 그리고 고치는 곳은 [data-studio](https://github.com/dooboostore-robotics/data-studio).
+
+물체 찾기는 두 과제가 같이 써서 만들어 두었다: `srf_gym.detect.trainer.DetectorTrainer` 에 망 · 묶음 · 손실이 있다. 과제는 종류의 이름을 적은 `DetectorCfg` 를 주고 `rows` (정답 읽기) · `decode` (망의 출력을 상자로. 서버와 같은 코드) · `evaluate` 를 채운다. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect) 와 [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) 이 그 둘이다.
 
 ## 준비
 

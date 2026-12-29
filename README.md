@@ -64,6 +64,8 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | `srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, checkpoints, a score at each checkpoint, resume |
 | `srf_gym/supervised.py` | `SupervisedTrainer`: learning from labelled pictures instead of rewards. Epochs, moving average, checkpoints, resume, log; `export_onnx` compares the two outputs |
+| `srf_gym/detect/` | An object detector to train on your own pictures: network, loss, reading, training, export and scoring, one class per file. The class names come from the task |
+| `srf_gym/synthetic/` | Pictures drawn by a program, made to look like a camera's: `photo` (lens, sensor, JPEG) and `PictureSet` (makes a set in pieces, goes on after a stop) |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
 | `srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
 | `srf_gym/report.py` | `log.jsonl` and one self-contained `report.html` |
@@ -122,6 +124,8 @@ MyTrainer(cfg, "runs/v1").learn()     # called again it goes on after the last e
 ```
 
 It needs torch only, not RSL-RL or MuJoCo (and onnxruntime for `export_onnx`). The first task built on it is [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). Labels are drawn and checked in [data-studio](https://github.com/dooboostore-robotics/data-studio).
+
+Two projects find objects this way, so that part is ready: `srf_gym.detect.trainer.DetectorTrainer` has the network, batches and loss. A task gives it a `DetectorCfg` with its class names and fills in `rows` (read the labels), `decode` (turn the network's output into boxes, the same code its server uses) and `evaluate`. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect) and [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) are the two.
 
 ## Set up
 
