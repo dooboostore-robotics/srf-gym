@@ -3,6 +3,7 @@ import random
 import torch
 
 from ..supervised import SupervisedTrainer
+from .look import Look
 from .loss import loss
 from .net import Net
 from .pictures import Pictures
@@ -17,6 +18,7 @@ class DetectorTrainer(SupervisedTrainer):
         self.full, self.empty = [r for r in rows if len(r["cls"])], [r for r in rows if not len(r["cls"])]
         self.per_epoch = len(self.full) + round(len(self.empty) * cfg.empty)
         self.steps = self.per_epoch // cfg.batch
+        self.look = Look(cfg)
 
     # ── 과제가 채운다 ──
 
@@ -40,6 +42,7 @@ class DetectorTrainer(SupervisedTrainer):
         cfg, (images, heat, target) = self.cfg, batch
         x = images.to(cfg.device, non_blocking=True).float().div_(255)
         x = (x * (1 + cfg.jitter * (2 * torch.rand(len(x), 1, 1, 1, device=x.device) - 1)) * (1 + cfg.jitter / 2 * (2 * torch.rand(len(x), 3, 1, 1, device=x.device) - 1))).clamp_(0, 1)
+        x = self.look(x)
         with self.autocast():
             out = net(x.to(memory_format=torch.channels_last))
         return loss(out, heat.to(cfg.device, non_blocking=True), target.to(cfg.device, non_blocking=True), cfg)

@@ -1,5 +1,6 @@
 """.venv/bin/python -m unittest discover -s tests"""
 import json
+import random
 import subprocess
 import sys
 import tempfile
@@ -7,12 +8,17 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import torch
 import yaml
 from PIL import Image
 from srf_gym.detect.answers import Answers
 from srf_gym.detect.cfg import DetectorCfg
+from srf_gym.detect.look import Look
+from srf_gym.detect.loss import loss
+from srf_gym.detect.patches import Patches
 from srf_gym.detect.pictures import Pictures
 from srf_gym.detect.score import mean_ap, summary
+from srf_gym.detect.zoom import Zoom
 from srf_gym.synthetic.picture_set import PictureSet
 
 
@@ -32,7 +38,9 @@ class Dots(PictureSet):
         lines = []
         for i in range(count):
             Image.new("RGB", (64, 48), (90, 120, 60)).save(raw / f"images/{i}.png")
-            lines.append(json.dumps({"image": f"images/{i}.png", "scene": {"seed": seed * 1000 + i}}))
+            (raw / "masks").mkdir(exist_ok=True)
+            Image.new("L", (64, 48), i).save(raw / f"masks/{i}.png")
+            lines.append(json.dumps({"image": f"images/{i}.png", "mask": f"masks/{i}.png", "scene": {"seed": seed * 1000 + i}}))
         (raw / "labels.jsonl").write_text("\n".join(lines) + "\n")
 
 
@@ -58,6 +66,51 @@ class DetectTest(unittest.TestCase):
                 self.assertEqual(bool(picture[0, 30, 5] > 100), left)
                 self.assertEqual(int(heat[0].argmax()) % 16 < 8, left)  # 정답도 같이 뒤집힌다
 
+    def picture(self, folder, train, **values):
+        """왼쪽 위에 물건, 오른쪽 아래에 가려진 것"""
+        Image.new("RGB", (64, 64), (90, 120, 60)).save(Path(folder) / "a.png")
+        row = {"image": str(Path(folder) / "a.png"), "size": (64, 64), "cls": np.array([0]), "box": np.array([[4, 4, 24, 24]], np.float32), "angle": np.array([0.3], np.float32), "visible": np.array([1.0]), "hidden": np.array([[36, 36, 60, 60]], np.float32)}
+        return Pictures([row], DetectorCfg(classes=["a", "b"], width=64, height=64, flip=0.0, **values), train)[0]
+
+    def test_a_hidden_thing_is_neither_taught_nor_background(self):
+        with tempfile.TemporaryDirectory() as folder:
+            _, heat, target = self.picture(folder, False)
+        guess = torch.full((1, 2, 16, 16), 0.1)
+        cfg, rest = DetectorCfg(), [torch.zeros(1, 2, 16, 16)] * 3
+        cost = lambda y, x: float(loss([guess.index_put((torch.tensor([0]), torch.tensor([1]), torch.tensor([y]), torch.tensor([x])), torch.tensor([0.9])), *rest], heat[None], target[None], cfg)[1]["heat"] - loss([guess, *rest], heat[None], target[None], cfg)[1]["heat"])
+        self.assertAlmostEqual(cost(12, 12), 0.0, places=4)  # 가려진 것을 찾았다
+        self.assertGreater(cost(3, 12), 0.5)                 # 아무것도 없는 곳
+        self.assertGreater(cost(3, 3), 0.5)                  # 물건을 다른 종류라 했다
+        self.assertEqual(int(target[0].sum()), 1)
+
+    def test_zoom_moves_the_boxes_with_the_picture(self):
+        random.seed(1)
+        image = np.zeros((90, 160, 3), np.uint8)
+        image[20:50, 40:80] = 255
+        box, zoom = np.array([[40 / 160, 20 / 90, 80 / 160, 50 / 90]]), Zoom([0.5, 2.0])
+        for _ in range(50):
+            seen, at, _, visible = zoom(image // 2 + 1, box, np.zeros((0, 4)), np.ones(1))
+            ys, xs = np.nonzero(seen[..., 0] == 128)
+            if visible[0] > 0.1 and len(ys):  # 테두리의 색이 우연히 같으면 상자가 커져 아래가 잡는다: 씨를 고정했다
+                np.testing.assert_allclose(at[0] * [160, 90, 160, 90], [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1], atol=1.6)
+
+    def test_what_a_change_hides_is_not_taught(self):
+        random.seed(0)
+        with tempfile.TemporaryDirectory() as folder:
+            counts = {int(self.picture(folder, True, zoom=[2.0, 2.0])[2][0].sum()) for _ in range(40)}
+        self.assertEqual(counts, {0, 1})
+        box = np.array([[0.0, 0.0, 1.0, 1.0]])
+        image, _, _, visible = Patches(8)(np.zeros((60, 80, 3), np.uint8), box, box[:0], np.ones(1))
+        self.assertAlmostEqual(float(visible[0]), 1 - (image.any(2)).mean(), delta=0.12)
+
+    def test_look(self):
+        x = torch.rand(4, 3, 24, 32)
+        self.assertTrue(torch.equal(Look(DetectorCfg())(x), x))  # 처음 값은 아무것도 안 바꾼다
+        self.assertLess(float((Look(DetectorCfg(gamma=[2.0, 2.0]))(x) - x ** 2).abs().max()), 1e-5)
+        gray = torch.full((4, 3, 24, 32), 0.4)
+        self.assertLess(float((Look(DetectorCfg(hue=0.5, saturation=[0.2, 2.0], blur=2.0))(gray) - gray).abs().max()), 0.01)  # 회색은 회색
+        self.assertGreater(float((Look(DetectorCfg(hue=0.5))(x) - x).abs().max()), 0.05)
+
     def test_scores(self):
         row = {"cls": np.array([0, 1]), "box": np.array([[0, 0, 10, 10], [20, 20, 40, 40.0]]), "angle": np.array([0.0, np.nan])}
         said = {"cls": np.array([0, 0]), "score": np.array([0.9, 0.8]), "box": row["box"], "angle": np.array([0.1, 0.0]), "confidence": np.array([1.0, 0.0])}
@@ -79,6 +132,8 @@ class DetectTest(unittest.TestCase):
             Dots(config).make()
             labels = (Path(folder) / "set/train/labels.jsonl").read_text()
             self.assertEqual((len(labels.splitlines()), Dots.drawn), (5, 3))
+            for line in labels.splitlines():
+                self.assertTrue((Path(folder) / "set/train" / json.loads(line)["mask"]).exists())
             (Path(folder) / "set/train/part/0001.jsonl").unlink()
             Dots(config).make()
             self.assertEqual(((Path(folder) / "set/train/labels.jsonl").read_text(), Dots.drawn), (labels, 4))  # 없는 조각만 다시

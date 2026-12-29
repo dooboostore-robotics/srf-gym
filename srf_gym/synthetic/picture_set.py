@@ -23,7 +23,7 @@ def seeds(config, count=None):
 
 
 class PictureSet:
-    """설정 하나 → <out>/<묶음>/{images/, labels.jsonl}. 과제가 채운다: draw (생성기를 돌린다).
+    """설정 하나 → <out>/<묶음>/{images/, labels.jsonl}. 과제가 채운다: draw (생성기를 돌린다). 정답에 "mask" (물건의 번호를 화소로 가진 PNG) 가 있으면 손대지 않고 같이 옮긴다.
     조각 (chunk) 마다 PNG 로 그려 렌즈 · 센서 · 압축을 입힌 JPEG 로 바꾼다. 끝난 조각은 <묶음>/part/*.jsonl 로 남아, 멈췄다 다시 부르면 남은 것만 만든다.
     설정에서 읽는 칸: out · count · seed · chunk · jobs · keep_free_gb · photo. count · jobs 를 주면 설정의 것 대신"""
 
@@ -97,6 +97,11 @@ class PictureSet:
             label = self.label(label) | {"jpeg_quality": quality}
             label["image"] = f"images/{index:04d}_{Path(label['image']).stem}.jpg"
             (folder / label["image"]).write_bytes(data)
+            if "mask" in label:
+                mask = f"masks/{index:04d}_{Path(label['mask']).stem}.png"
+                (folder / "masks").mkdir(exist_ok=True)
+                shutil.move(raw / label["mask"], folder / mask)
+                label["mask"] = mask
             lines.append(json.dumps(label, ensure_ascii=False) + "\n")
         shutil.rmtree(raw)
         part.with_suffix(".tmp").write_text("".join(lines), encoding="utf-8")

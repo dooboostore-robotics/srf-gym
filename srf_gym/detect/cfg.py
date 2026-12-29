@@ -17,6 +17,15 @@ class DetectorCfg:
     empty: float = 0.4                                          # 정답이 하나도 없는 장은 에폭마다 이만큼만 뽑는다 (배경은 금방 배운다)
     flip: float = 0.5                                           # 좌우 뒤집기 (one_way 가 보이면 안 한다)
     jitter: float = 0.25                                        # 밝기 · 색마다의 배율을 1 ± 이만큼 (데이터에 이미 든 것 위에 조금 더)
+    # 진짜 사진과의 거리를 좁히는 것들. 처음 값은 모두 "안 한다"
+    zoom: list = field(default_factory=lambda: [1.0, 1.0])      # 키우고 줄이는 배율 (zoom.py)
+    patches: int = 0                                            # 가리는 네모를 이만큼까지 (patches.py)
+    gamma: list = field(default_factory=lambda: [1.0, 1.0])     # 밝기를 이 거듭제곱으로: 1 보다 작으면 밝게 (여기부터 noise 까지 look.py). 곱하지 않는 까닭: 밝은 곳이 하얗게 날아간다
+    hue: float = 0.0                                            # 색상을 한 바퀴의 ± 이만큼
+    saturation: list = field(default_factory=lambda: [1.0, 1.0])
+    blur: float = 0.0                                           # 가우스 σ (px) 를 이만큼까지
+    noise: float = 0.0                                          # 잡음의 σ (0~1 밝기에서) 를 이만큼까지
+    min_visible: float = 0.3                                    # zoom · patches 뒤에 이보다 덜 보이는 것은 가르치지 않는다 (배경이라고도 안 한다)
     # ── 망 ── 입력 = 카메라 그대로 640 x 360: 줄이지 않아 먼 것이 덜 뭉개지고, 비율이 같아 각도가 안 틀어진다 (옛 것은 384 x 288)
     width: int = 640
     height: int = 360
