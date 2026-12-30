@@ -2,19 +2,19 @@ English · [한국어](design_KO.md)
 
 # srf-gym design (proposal)
 
-2026-12-23. The work list and the layout decided by the user are in [plan.md](plan.md). Stages 0 and 1 (plugging in · training tools · the app of tests/rl_recycling and ml/rl_nav) have code: for how they look now see [architecture.md](architecture.md) and tests/rl_recycling/README.md. The rest is design; where a number differs from the code, the code is right.
+2026-12-23. The work list and the layout decided by the user are in [plan.md](plan.md). Stages 0 and 1 (plugging in · training tools · the app of examples/rl_recycling and ml/rl_nav) have code: for how they look now see [architecture.md](architecture.md) and examples/rl_recycling/README.md. The rest is design; where a number differs from the code, the code is right.
 Marks: **measured** = a number from running it on this PC, **read** = checked in the code or the original document, **estimate** = computed or guessed. Weights and widths without a mark are proposed starting values.
 
 ## 1. At a glance
 
 - Learning = Python (PyTorch + RSL-RL + mujoco-warp, GPU). Running = C++ (ONNX Runtime). One **policy folder** joins the two.
 - Driving RL = the place of the nav2 controller plugin. Picking RL = **only the last part, going down to grasp**, every moment → `arm_servo/joint_target`. Getting to the object, closing, lifting and carrying stay with the present MoveIt.
-- `examples/recycling-ws` is not changed: the engine's per-node renaming (`Context::Options::remappings`) takes over the places of the `follow_path` and `move_action` servers (section 6; `tests/rl_recycling/main.cpp` does it this way).
+- `examples/recycling-ws` is not changed: the engine's per-node renaming (`Context::Options::remappings`) takes over the places of the `follow_path` and `move_action` servers (section 6; `examples/rl_recycling/main.cpp` does it this way).
 - The first version learns with **rigid objects**. Soft objects give a different result because the MuJoCo versions differ (section 3).
 
 ## 2. Three places and their files
 
-Dependencies go one way only: `tests/rl_recycling/ml/rl_*` (Python, training for recycling only) → `libs/srf-gym`, and `tests/rl_recycling` (C++ mission) → `libs/*` (it first used the sources of `examples/recycling-ws`; now it has its own copy and stands alone). Between training and mission there is only the policy folder (files).
+Dependencies go one way only: `examples/rl_recycling/ml/rl_*` (Python, training for recycling only) → `libs/srf-gym`, and `examples/rl_recycling` (C++ mission) → `libs/*` (it first used the sources of `examples/recycling-ws`; now it has its own copy and stands alone). Between training and mission there is only the policy folder (files).
 
 ### libs/srf-gym — tools only (Python package `srf_gym`)
 
@@ -39,10 +39,10 @@ Dependencies go one way only: `tests/rl_recycling/ml/rl_*` (Python, training for
 - The C++ skeleton (empty folders `include/srf_gym/{env,tasks,vec}` · CMakeLists.txt) was removed in stage 1: there is only the Python package.
 - Naming: files and parameters in snake_case, topics as on the robot (`joint_states`, `scan`, `cmd_vel`).
 
-### tests/rl_recycling/ml/rl_nav · tests/rl_recycling/ml/rl_pick — the projects that learn
+### examples/rl_recycling/ml/rl_nav · examples/rl_recycling/ml/rl_pick — the projects that learn
 
 ```text
-tests/rl_recycling/ml/
+examples/rl_recycling/ml/
   robot_cfg.py      the robot's numbers, shared by both tasks
   run-*.sh          four ways to run (thin wrappers that call srf_gym)
   rl_pick/
@@ -53,7 +53,7 @@ tests/rl_recycling/ml/
     runs/<time>/    checkpoints/*.pt · params/ · report.html · policy/   (not in git)
 ```
 
-### tests/rl_recycling — the mission
+### examples/rl_recycling — the mission
 
 | File | Class | Meaning |
 |---|---|---|
@@ -146,7 +146,7 @@ The tables below hold the values from design time. The present values are in `en
 
 Observations are only what the real robot can get too. The simulation's answers are seen only by the critic (first version) and the teacher (later).
 
-### tests/rl_recycling/ml/rl_nav (10 Hz, the action holds until the next step)
+### examples/rl_recycling/ml/rl_nav (10 Hz, the action holds until the next step)
 
 | What | Definition |
 |---|---|
@@ -160,7 +160,7 @@ Observations are only what the real robot can get too. The simulation's answers 
 The velocity_smoother (0.5 m/s², 2.0 rad/s²) and collision_monitor that come after it go into the training environment too. Without them the robot moves differently from what was learned.
 **Catch**: recycling-ws is camera-only by default (`SRF_RECYCLING_WS_SLAM_SENSORS=camera`), so there is neither `scan` nor collision_monitor. The comparison is made with `lidar+camera` for **both** off and on (to decide, 1).
 
-### tests/rl_recycling/ml/rl_pick (20 Hz)
+### examples/rl_recycling/ml/rl_pick (20 Hz)
 
 From when the hand is 8 cm above the object (`pre_grasp_m`) **until it stands where it should close**. At most 6 s. Closing and lifting are done by the mission with MoveIt, as now.
 
@@ -254,7 +254,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 
 Four conditions: off / driving only / picking only / both. Same seeds, same sensor settings, **the truth robot** (recycling world + a robot with hidden physical values).
 
-- The present truth robot `VariedTurtleBot` has another `kind()`, so the recycling scorer does not find the robot. All that `WafflePiArm` adds is kind · radius · pose constants; parts such as the wrist camera are in the URDF. So `tests/rl_recycling` gets a subclass with matching kind and radius, given the recycling-ws URDF (not compiled yet).
+- The present truth robot `VariedTurtleBot` has another `kind()`, so the recycling scorer does not find the robot. All that `WafflePiArm` adds is kind · radius · pose constants; parts such as the wrist camera are in the URDF. So `examples/rl_recycling` gets a subclass with matching kind and radius, given the recycling-ws URDF (not compiled yet).
 - Measured: objects put in the right bin (main figure) · picks succeeded / tried · touches of boxes and walls (collisions of `recycling/truth`) · time · reasons for failure · number of fallbacks.
 - Seeds: training 1–999, selection 1000–1099, **final comparison from 2000 (once only)**. Results are not claimed on seeds used for selection.
 - First **off against off**: whether the original recycling-ws app and our app with everything off score the same. If they differ, the comparison means nothing.
@@ -277,7 +277,7 @@ Learning curves (reward · success rate · length) · whether actions stick to t
 
 | Stage | What | Pass |
 |---|---|---|
-| 0 plugging in | Start `tests/rl_recycling` without a policy and take over the places by renaming. Do the descent with a simple straight line to ArmServo instead of the policy | off = the original app (within 3 successes over 30 pick pairs, a rough check). Once to the end with the straight descent |
+| 0 plugging in | Start `examples/rl_recycling` without a policy and take over the places by renaming. Do the descent with a simple straight line to ArmServo instead of the policy | off = the original app (within 3 successes over 30 pick pairs, a rough check). Once to the end with the straight descent |
 | 1 tools | First version of srf-gym, 100 iterations of driving | Same seed = same result (CPU). CPU · warp: can position before closing within 1 mm, lifted or not the same as on the CPU in 95 % or more of the warp worlds. Arm profile reproduced within 0.01 rad. Real training speed written down |
 | 2 measuring positions | Whether `object_detector/shapes` arrives while the hand goes down | Table of the share of new positions and their error from 8 to 0 cm at the fingertip. If they do not arrive, decide again with the user |
 | 3 driving | Train → onnx → mission | Over 100 pairs of selection seeds the arrival rate is not below RPP and there are not more touches |

@@ -29,11 +29,11 @@ Before training the pole falls in every episode, after 21 rounds it stands in al
 
 **To start your own task, copy [examples/cart_pole](examples/cart_pole)**: one Python file and one MJCF world.
 
-[Set up](#set-up) needs a Python environment that already has torch and mujoco-warp. The driving task in the picture is [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav). No policy has run on a real robot yet.
+[Set up](#set-up) needs a Python environment that already has torch and mujoco-warp. The driving task in the picture is [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/rl_nav). No policy has run on a real robot yet.
 
 ## What is inside
 
-A Python package, `srf_gym`. It knows no task, reward or robot: those live in the projects that use it (`tests/rl_recycling/ml/rl_nav` in srf-examples). The plan is in [docs/plan.md](docs/plan.md), the design in [docs/design.md](docs/design.md).
+A Python package, `srf_gym`. It knows no task, reward or robot: those live in the projects that use it (`examples/rl_recycling/ml/rl_nav` in srf-examples). The plan is in [docs/plan.md](docs/plan.md), the design in [docs/design.md](docs/design.md).
 
 ## Flow
 
@@ -123,9 +123,9 @@ class MyTrainer(SupervisedTrainer):
 MyTrainer(cfg, "runs/v1").learn()     # called again it goes on after the last epoch
 ```
 
-It needs torch only, not RSL-RL or MuJoCo (and onnxruntime for `export_onnx`). The first task built on it is [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). Labels are drawn and checked in [data-studio](https://github.com/dooboostore-robotics/data-studio).
+It needs torch only, not RSL-RL or MuJoCo (and onnxruntime for `export_onnx`). The first task built on it is [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/object-detect). Labels are drawn and checked in [data-studio](https://github.com/dooboostore-robotics/data-studio).
 
-Two projects find objects this way, so that part is ready: `srf_gym.detect.trainer.DetectorTrainer` has the network, batches and loss. A task gives it a `DetectorCfg` with its class names and fills in `rows` (read the labels), `decode` (turn the network's output into boxes, the same code its server uses) and `evaluate`. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect) and [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) are the two.
+Two projects find objects this way, so that part is ready: `srf_gym.detect.trainer.DetectorTrainer` has the network, batches and loss. A task gives it a `DetectorCfg` with its class names and fills in `rows` (read the labels), `decode` (turn the network's output into boxes, the same code its server uses) and `evaluate`. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/object-detect) and [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) are the two.
 
 ## Set up
 
@@ -140,7 +140,7 @@ The script makes `.venv`, reads the big packages from that venv without changing
 
 ## Measured
 
-On a laptop (RTX 5060 Laptop 8 GB) that was running other work too, 2026-12-23 and 24, with the driving task of `tests/rl_recycling/ml/rl_nav`: 1024 worlds, 24 steps each, a 360-ray lidar, 2 ms physics, 10 actions a second.
+On a laptop (RTX 5060 Laptop 8 GB) that was running other work too, 2026-12-23 and 24, with the driving task of `examples/rl_recycling/ml/rl_nav`: 1024 worlds, 24 steps each, a 360-ray lidar, 2 ms physics, 10 actions a second.
 
 | | |
 |---|---|
@@ -148,7 +148,7 @@ On a laptop (RTX 5060 Laptop 8 GB) that was running other work too, 2026-12-23 a
 | 15 million steps (610 iterations) | a little over an hour at that speed |
 | torch against ONNX | the export stops the run above 1e-4 |
 
-The other task, picking, has not been trained yet. How good the driving policy is: [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav).
+The other task, picking, has not been trained yet. How good the driving policy is: [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/rl_nav).
 
 ## License
 

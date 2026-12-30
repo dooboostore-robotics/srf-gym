@@ -104,4 +104,4 @@ sequenceDiagram
 
 ## 메시지
 
-이 저장소가 정한 메시지는 없고 토픽도 쓰지 않는다. 로봇 쪽은 정책을 쓰는 프로젝트에 있다 ([rl_recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling)).
+이 저장소가 정한 메시지는 없고 토픽도 쓰지 않는다. 로봇 쪽은 정책을 쓰는 프로젝트에 있다 ([rl_recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling)).

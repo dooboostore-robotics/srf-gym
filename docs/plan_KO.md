@@ -2,7 +2,7 @@
 
 # srf-gym 계획
 
-2026-12-23. 사용자와 같이 보면서 만든다. 여기 적은 것은 **할 일 후보**이고 정한 설계가 아니다. 코드는 1 단계 (파이썬 패키지 `srf_gym` · `tests/rl_recycling/ml/rl_nav`) 까지 있다.
+2026-12-23. 사용자와 같이 보면서 만든다. 여기 적은 것은 **할 일 후보**이고 정한 설계가 아니다. 코드는 1 단계 (파이썬 패키지 `srf_gym` · `examples/rl_recycling/ml/rl_nav`) 까지 있다.
 
 ## 짜임 (사용자가 정함, 2026-12-23)
 
@@ -11,8 +11,8 @@
 | 자리 | 무엇 | 내는 것 |
 |---|---|---|
 | `libs/srf-gym` | **학습 도구만** (클래스들). RL · teacher (teacher–student) 등 알고리즘, 환경을 설정하는 틀, 여러 환경 돌리기, iteration · epoch 같은 학습 고리, 체크포인트 · 보고서 · ONNX 내보내기. Isaac Lab 을 참고한다. **과제 · 보상 · 로봇 이름은 하나도 없다** | 라이브러리 |
-| `tests/rl_recycling/ml/rl_nav` · `tests/rl_recycling/ml/rl_pick` | 도구를 써서 **배우는 프로젝트**. 환경 · 관측 · 행동 · **보상 함수** · 흔들기 · 끝나는 조건 · 설정이 프로젝트마다 여기 있다 | 도는 중간중간과 끝에 체크포인트 `*.pt` · `report.html`, 내보내기로 `*.onnx` |
-| `tests/rl_recycling` | 분리수거 미션을 **실제로 해 보는 곳**. ONNX 를 돌리는 nav 컨트롤러 플러그인 · 집기 (안: 물건 앞까지와 나르기는 MoveIt 그대로, 마지막 집는 구간만 RL → ArmServoNode. 설계서에서 확정). **정책 켜기 / 끄기**: 끔 = examples/recycling-ws 의 지금 정책, 켬 = 배운 ONNX (주행 · 집기 따로 켠다) | 같은 씨 · 같은 미션으로 견준 표와 보고서 |
+| `examples/rl_recycling/ml/rl_nav` · `examples/rl_recycling/ml/rl_pick` | 도구를 써서 **배우는 프로젝트**. 환경 · 관측 · 행동 · **보상 함수** · 흔들기 · 끝나는 조건 · 설정이 프로젝트마다 여기 있다 | 도는 중간중간과 끝에 체크포인트 `*.pt` · `report.html`, 내보내기로 `*.onnx` |
+| `examples/rl_recycling` | 분리수거 미션을 **실제로 해 보는 곳**. ONNX 를 돌리는 nav 컨트롤러 플러그인 · 집기 (안: 물건 앞까지와 나르기는 MoveIt 그대로, 마지막 집는 구간만 RL → ArmServoNode. 설계서에서 확정). **정책 켜기 / 끄기**: 끔 = examples/recycling-ws 의 지금 정책, 켬 = 배운 ONNX (주행 · 집기 따로 켠다) | 같은 씨 · 같은 미션으로 견준 표와 보고서 |
 
 `examples/recycling-ws` 는 고치지 않는다.
 
@@ -33,7 +33,7 @@
 
 ## 정해짐 (사용자, 2026-12-24)
 
-- 학습 쪽의 짜임 · 이름 · 실행 방식은 Isaac 방식을 따른다. 다르게 한 것과 까닭은 `tests/rl_recycling/ml/README.md` 의 표에.
+- 학습 쪽의 짜임 · 이름 · 실행 방식은 Isaac 방식을 따른다. 다르게 한 것과 까닭은 `examples/rl_recycling/ml/README.md` 의 표에.
 - 보상 항과 무게는 그대로 둔다. 바꾸는 것은 "지금 보상" 과 같은 씨 · 같은 걸음으로 견준 뒤.
 - 상자는 동적 장애물이다: 밀지 않고 멈추거나 돌아간다. 그래서 다음 학습 앞에 넣을 것: 본 상자를 돌아가게 1 Hz 로 다시 나오는 길 (Command), 움직이는 장애물 (켬/끔), 완전히 막혔을 때 서서 기다려도 벌이 안 되는 것.
 - 로봇의 몸은 손으로 적지 않고 모델의 충돌 모양에서 얻는다.

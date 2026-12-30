@@ -29,11 +29,11 @@ cart_pole/runs/20261226-222715
 
 **새 과제는 [examples/cart_pole](examples/cart_pole) 을 베껴 시작한다**: 파이썬 파일 하나와 MJCF 세상 하나다.
 
-[준비](#준비)에는 torch와 mujoco-warp가 이미 깔린 Python 환경이 필요하다. 그림의 주행 과제는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav)다. 배운 정책을 진짜 로봇에서 돌려 본 적은 아직 없다.
+[준비](#준비)에는 torch와 mujoco-warp가 이미 깔린 Python 환경이 필요하다. 그림의 주행 과제는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/rl_nav)다. 배운 정책을 진짜 로봇에서 돌려 본 적은 아직 없다.
 
 ## 무엇이 들어 있나
 
-파이썬 패키지 `srf_gym`. 과제 · 보상 · 로봇 이름은 하나도 없다: 그것은 이 도구를 쓰는 프로젝트 (srf-examples 의 `tests/rl_recycling/ml/rl_nav`) 에 있다. 할 일은 [docs/plan.md](docs/plan_KO.md), 설계는 [docs/design.md](docs/design_KO.md).
+파이썬 패키지 `srf_gym`. 과제 · 보상 · 로봇 이름은 하나도 없다: 그것은 이 도구를 쓰는 프로젝트 (srf-examples 의 `examples/rl_recycling/ml/rl_nav`) 에 있다. 할 일은 [docs/plan.md](docs/plan_KO.md), 설계는 [docs/design.md](docs/design_KO.md).
 
 ## 흐름
 
@@ -123,9 +123,9 @@ class MyTrainer(SupervisedTrainer):
 MyTrainer(cfg, "runs/v1").learn()     # 다시 부르면 마지막 에폭 다음부터 이어 한다
 ```
 
-torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_onnx` 는 onnxruntime 도). 첫 과제는 [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect). 정답을 그리고 고치는 곳은 [data-studio](https://github.com/dooboostore-robotics/data-studio).
+torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_onnx` 는 onnxruntime 도). 첫 과제는 [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/object-detect). 정답을 그리고 고치는 곳은 [data-studio](https://github.com/dooboostore-robotics/data-studio).
 
-물체 찾기는 두 과제가 같이 써서 만들어 두었다: `srf_gym.detect.trainer.DetectorTrainer` 에 망 · 묶음 · 손실이 있다. 과제는 종류의 이름을 적은 `DetectorCfg` 를 주고 `rows` (정답 읽기) · `decode` (망의 출력을 상자로. 서버와 같은 코드) · `evaluate` 를 채운다. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/object-detect) 와 [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) 이 그 둘이다.
+물체 찾기는 두 과제가 같이 써서 만들어 두었다: `srf_gym.detect.trainer.DetectorTrainer` 에 망 · 묶음 · 손실이 있다. 과제는 종류의 이름을 적은 `DetectorCfg` 를 주고 `rows` (정답 읽기) · `decode` (망의 출력을 상자로. 서버와 같은 코드) · `evaluate` 를 채운다. [object-detect](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/object-detect) 와 [openarm-recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm-recycling/ml/object-detect) 이 그 둘이다.
 
 ## 준비
 
@@ -140,7 +140,7 @@ torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_o
 
 ## 잰 값
 
-다른 일도 돌던 노트북 (RTX 5060 Laptop 8 GB), 2026-12-23 · 24, `tests/rl_recycling/ml/rl_nav` 의 주행 과제: 세상 1024 개 × 24 걸음, 라이다 360 줄, 물리 2 ms, 행동은 초당 10 번.
+다른 일도 돌던 노트북 (RTX 5060 Laptop 8 GB), 2026-12-23 · 24, `examples/rl_recycling/ml/rl_nav` 의 주행 과제: 세상 1024 개 × 24 걸음, 라이다 360 줄, 물리 2 ms, 행동은 초당 10 번.
 
 | | |
 |---|---|
@@ -148,7 +148,7 @@ torch 만 있으면 된다. RSL-RL 과 MuJoCo 는 부르지 않는다 (`export_o
 | 1,500 만 걸음 (610 iteration) | 그 빠르기로 한 시간 조금 넘게 |
 | torch 와 ONNX | 1e-4 넘게 다르면 내보내기가 멈춘다 |
 
-다른 과제인 집기는 아직 안 배웠다. 주행 정책이 얼마나 잘하는지는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling/ml/rl_nav).
+다른 과제인 집기는 아직 안 배웠다. 주행 정책이 얼마나 잘하는지는 [rl_nav](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling/ml/rl_nav).
 
 ## License
 

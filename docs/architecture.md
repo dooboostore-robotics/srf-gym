@@ -104,4 +104,4 @@ What training hands to the robot program. The two sides share nothing else.
 
 ## Messages
 
-This repository defines no message and uses no topic. The robot side is in the project that uses the policy ([rl_recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/rl_recycling)).
+This repository defines no message and uses no topic. The robot side is in the project that uses the policy ([rl_recycling](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/rl_recycling)).

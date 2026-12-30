@@ -2,7 +2,7 @@ English · [한국어](plan_KO.md)
 
 # srf-gym plan
 
-2026-12-23. Built together with the user. What is written here is **candidate work**, not a settled design. Code exists up to stage 1 (the Python package `srf_gym` · `tests/rl_recycling/ml/rl_nav`).
+2026-12-23. Built together with the user. What is written here is **candidate work**, not a settled design. Code exists up to stage 1 (the Python package `srf_gym` · `examples/rl_recycling/ml/rl_nav`).
 
 ## Layout (decided by the user, 2026-12-23)
 
@@ -11,8 +11,8 @@ Tools, training and mission are three separate things. Dependencies go only upwa
 | Place | What | What comes out |
 |---|---|---|
 | `libs/srf-gym` | **Training tools only** (classes): algorithms such as RL and teacher (teacher–student), the frame for setting up an environment, running many environments, the training loop with its iterations and epochs, checkpoints · report · ONNX export. Isaac Lab is the reference. **No task, no reward, no robot name in it** | A library |
-| `tests/rl_recycling/ml/rl_nav` · `tests/rl_recycling/ml/rl_pick` | **Projects that learn** with the tools. Each has its own environment, observations, actions, **reward functions**, randomization, end conditions and settings here | Checkpoints `*.pt` · `report.html` along the way and at the end, `*.onnx` by export |
-| `tests/rl_recycling` | **Where the recycling mission is really run**. Nav controller plugin that runs the ONNX · picking (proposal: approach and carrying stay with MoveIt, only the last grasping part is RL → ArmServoNode; settled in the design). **Policy on / off**: off = the present policy of examples/recycling-ws, on = the learned ONNX (driving and picking are switched separately) | Tables and reports comparing the same seed and the same mission |
+| `examples/rl_recycling/ml/rl_nav` · `examples/rl_recycling/ml/rl_pick` | **Projects that learn** with the tools. Each has its own environment, observations, actions, **reward functions**, randomization, end conditions and settings here | Checkpoints `*.pt` · `report.html` along the way and at the end, `*.onnx` by export |
+| `examples/rl_recycling` | **Where the recycling mission is really run**. Nav controller plugin that runs the ONNX · picking (proposal: approach and carrying stay with MoveIt, only the last grasping part is RL → ArmServoNode; settled in the design). **Policy on / off**: off = the present policy of examples/recycling-ws, on = the learned ONNX (driving and picking are switched separately) | Tables and reports comparing the same seed and the same mission |
 
 `examples/recycling-ws` is not changed.
 
@@ -33,7 +33,7 @@ Tools, training and mission are three separate things. Dependencies go only upwa
 
 ## Decided (user, 2026-12-24)
 
-- Layout, names and the way to run on the training side follow Isaac. What differs, and why, is in the table of `tests/rl_recycling/ml/README.md`.
+- Layout, names and the way to run on the training side follow Isaac. What differs, and why, is in the table of `examples/rl_recycling/ml/README.md`.
 - Reward terms and weights stay as they are. Changes come only after a comparison with "the present reward" on the same seed and the same number of steps.
 - Boxes are dynamic obstacles: do not push them, stop or go around. So before the next training, add: a path that is made again at 1 Hz to go around boxes that were seen (Command), moving obstacles (on/off), and no penalty for standing and waiting when the way is fully blocked.
 - The robot's body is not typed in by hand; it comes from the collision shapes of the model.

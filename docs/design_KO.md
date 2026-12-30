@@ -2,19 +2,19 @@
 
 # srf-gym 설계 (안)
 
-2026-12-23. 할 일과 사용자가 정한 짜임은 [plan.md](plan_KO.md) 에 있다. 0 · 1 단계 (끼우기 · 학습 도구 · tests/rl_recycling 의 앱과 ml/rl_nav) 는 코드가 있다: 지금 모습은 [architecture.md](architecture_KO.md) 와 tests/rl_recycling/README.md. 나머지는 설계이고, 숫자가 코드와 다르면 코드가 맞다.
+2026-12-23. 할 일과 사용자가 정한 짜임은 [plan.md](plan_KO.md) 에 있다. 0 · 1 단계 (끼우기 · 학습 도구 · examples/rl_recycling 의 앱과 ml/rl_nav) 는 코드가 있다: 지금 모습은 [architecture.md](architecture_KO.md) 와 examples/rl_recycling/README.md. 나머지는 설계이고, 숫자가 코드와 다르면 코드가 맞다.
 표시: **잰 것** = 이 PC 에서 돌려 본 숫자, **읽은 것** = 코드 · 문서 원문에서 확인, **추정** = 계산이나 짐작. 표시 없는 가중치 · 폭은 시작값 제안이다.
 
 ## 1. 한눈에
 
 - 배우기 = 파이썬 (PyTorch + RSL-RL + mujoco-warp, GPU). 돌리기 = C++ (ONNX Runtime). 둘 사이는 **정책 폴더** 하나로 잇는다.
 - 주행 RL = nav2 컨트롤러 플러그인 자리. 집기 RL = **마지막 내려가 집는 구간만** 매 순간 → `arm_servo/joint_target`. 물건 앞까지 · 닫기 · 들고 나르기는 지금의 MoveIt 그대로.
-- `examples/recycling-ws` 는 고치지 않는다: 엔진의 노드별 이름 바꾸기 (`Context::Options::remappings`) 로 `follow_path` 와 `move_action` 서버 자리를 넘겨받는다 (6절. `tests/rl_recycling/main.cpp` 가 이렇게 한다).
+- `examples/recycling-ws` 는 고치지 않는다: 엔진의 노드별 이름 바꾸기 (`Context::Options::remappings`) 로 `follow_path` 와 `move_action` 서버 자리를 넘겨받는다 (6절. `examples/rl_recycling/main.cpp` 가 이렇게 한다).
 - 학습 물리는 첫 판에 **단단한 물건**. 연성 물건은 MuJoCo 판이 달라 결과가 다르다 (3절).
 
 ## 2. 세 자리와 파일
 
-의존은 한쪽으로만: `tests/rl_recycling/ml/rl_*` (파이썬, 분리수거 전용 학습) → `libs/srf-gym`, `tests/rl_recycling` (C++ 미션) → `libs/*` (처음에는 `examples/recycling-ws` 의 소스를 썼고, 지금은 복사해 와 혼자 선다). 학습과 미션 사이는 정책 폴더 (파일) 뿐이다.
+의존은 한쪽으로만: `examples/rl_recycling/ml/rl_*` (파이썬, 분리수거 전용 학습) → `libs/srf-gym`, `examples/rl_recycling` (C++ 미션) → `libs/*` (처음에는 `examples/recycling-ws` 의 소스를 썼고, 지금은 복사해 와 혼자 선다). 학습과 미션 사이는 정책 폴더 (파일) 뿐이다.
 
 ### libs/srf-gym — 도구만 (파이썬 패키지 `srf_gym`)
 
@@ -39,10 +39,10 @@
 - C++ 뼈대 (`include/srf_gym/{env,tasks,vec}` 빈 폴더 · CMakeLists.txt) 는 1 단계에서 치웠다: 파이썬 패키지뿐이다.
 - 이름의 결: 파일 · 파라미터는 snake_case, 토픽은 로봇 이름 그대로 (`joint_states`, `scan`, `cmd_vel`).
 
-### tests/rl_recycling/ml/rl_nav · tests/rl_recycling/ml/rl_pick — 배우는 프로젝트
+### examples/rl_recycling/ml/rl_nav · examples/rl_recycling/ml/rl_pick — 배우는 프로젝트
 
 ```text
-tests/rl_recycling/ml/
+examples/rl_recycling/ml/
   robot_cfg.py      두 과제가 같이 쓰는 로봇의 숫자
   run-*.sh          실행 넷 (srf_gym 을 부르는 얇은 것)
   rl_pick/
@@ -53,7 +53,7 @@ tests/rl_recycling/ml/
     runs/<시각>/    checkpoints/*.pt · params/ · report.html · policy/   (git 에 안 넣음)
 ```
 
-### tests/rl_recycling — 미션
+### examples/rl_recycling — 미션
 
 | 파일 | 클래스 | 뜻 |
 |---|---|---|
@@ -146,7 +146,7 @@ TurtleBot3 급 팔에 PPO 로 집기를 가르친 논문은 찾지 못했다. �
 
 관측은 진짜 로봇에서도 얻는 것만. 시뮬의 답은 critic (첫 판) 과 teacher (나중) 만 본다.
 
-### tests/rl_recycling/ml/rl_nav (10 Hz, 행동은 다음 걸음까지 유지)
+### examples/rl_recycling/ml/rl_nav (10 Hz, 행동은 다음 걸음까지 유지)
 
 | 무엇 | 정의 |
 |---|---|
@@ -160,7 +160,7 @@ TurtleBot3 급 팔에 PPO 로 집기를 가르친 논문은 찾지 못했다. �
 뒤에 붙는 velocity_smoother (0.5 m/s², 2.0 rad/s²) 와 collision_monitor 는 학습 환경에도 넣는다. 안 넣으면 배운 것과 다르게 움직인다.
 **걸림**: recycling-ws 는 기본이 카메라만 (`SRF_RECYCLING_WS_SLAM_SENSORS=camera`) 이라 `scan` 도 collision_monitor 도 없다. 비교는 끔 · 켬 **모두** `lidar+camera` 로 한다 (정할 것 1).
 
-### tests/rl_recycling/ml/rl_pick (20 Hz)
+### examples/rl_recycling/ml/rl_pick (20 Hz)
 
 손이 물건 위 8 cm (`pre_grasp_m`) 에 온 때부터 **닫을 자리에 설 때까지**. 최대 6 s. 닫기 · 들기는 미션이 지금처럼 MoveIt 으로 한다.
 
@@ -254,7 +254,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 
 네 조건: 끔 / 주행만 / 집기만 / 둘 다. 같은 씨, 같은 센서 설정, **truth 로봇** (분리수거 세상 + 물리값을 숨긴 로봇).
 
-- 지금 truth 로봇 `VariedTurtleBot` 은 `kind()` 가 달라 분리수거 채점이 로봇을 못 찾는다. `WafflePiArm` 이 더하는 것은 kind · 반지름 · 자세 상수뿐이고 손목 카메라 같은 부품은 URDF 에 있다. 그래서 `tests/rl_recycling` 에 kind 와 반지름을 맞춘 하위 클래스를 두고 recycling-ws URDF 를 준다 (컴파일해 보지 않음).
+- 지금 truth 로봇 `VariedTurtleBot` 은 `kind()` 가 달라 분리수거 채점이 로봇을 못 찾는다. `WafflePiArm` 이 더하는 것은 kind · 반지름 · 자세 상수뿐이고 손목 카메라 같은 부품은 URDF 에 있다. 그래서 `examples/rl_recycling` 에 kind 와 반지름을 맞춘 하위 클래스를 두고 recycling-ws URDF 를 준다 (컴파일해 보지 않음).
 - 재는 것: 통에 맞게 넣은 수 (주 지표) · 집기 성공 / 시도 · 상자 · 벽 닿음 (`recycling/truth` collisions) · 시간 · 실패 까닭 · 대체로 넘어간 횟수.
 - 씨 나눔: 학습 1–999, 고르기 1000–1099, **마지막 비교 2000 부터 (한 번만)**. 고르기에 쓴 씨로 성적을 말하지 않는다.
 - 먼저 **끔 대 끔**: 원래 recycling-ws 앱과 우리 앱의 끔이 같은 성적인지. 다르면 비교가 뜻이 없다.
@@ -277,7 +277,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 
 | 단계 | 하는 것 | 합격 |
 |---|---|---|
-| 0 끼우기 | 정책 없이 `tests/rl_recycling` 을 띄우고 이름 바꾸기로 자리를 넘겨받음. 내리기를 정책 대신 단순한 직선으로 ArmServo 에 내 봄 | 끔 = 원래 앱 (집기 30 짝에서 성공 수 차이 3 안, 거친 확인). 직선 내리기로 끝까지 한 번 |
+| 0 끼우기 | 정책 없이 `examples/rl_recycling` 을 띄우고 이름 바꾸기로 자리를 넘겨받음. 내리기를 정책 대신 단순한 직선으로 ArmServo 에 내 봄 | 끔 = 원래 앱 (집기 30 짝에서 성공 수 차이 3 안, 거친 확인). 직선 내리기로 끝까지 한 번 |
 | 1 도구 | srf-gym 첫 판, 주행 100 iteration | 같은 씨 = 같은 결과 (CPU). CPU · warp: 닫기 전 캔 자리 차이 1 mm 안, 들림 여부는 warp 세상의 95 % 이상이 CPU 와 같음. 팔 프로파일 재현 오차 0.01 rad 안. 진짜 학습 속도를 적음 |
 | 2 자리 재기 | 손이 내려가는 동안 `object_detector/shapes` 가 오는지 | 손끝 8 → 0 cm 에서 새 자리가 오는 비율 · 오차 표. 안 오면 사용자와 다시 정함 |
 | 3 주행 | 학습 → onnx → 미션 | 고르기 씨 100 짝에서 도착률이 RPP 보다 낮지 않고 닿음이 많지 않음 |
