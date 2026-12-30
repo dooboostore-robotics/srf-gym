@@ -114,11 +114,12 @@ class CpuWorld(World):
     def rays(self, body, directions, groups, origin=(0.0, 0.0, 0.0)):
         shown = np.array([g in groups for g in range(6)], np.uint8)
         local, count = directions.double().numpy(), len(directions)
+        origins = np.broadcast_to(np.asarray(origin, float), (self.num_envs, 3))
         out = np.empty((self.num_envs, count))
         def run(i, m, d):
             mujoco.mj_kinematics(m, d)
             along = (local @ d.xmat[body].reshape(3, 3).T).reshape(-1, 1)
-            mujoco.mj_multiRay(m, d, (d.xpos[body] + d.xmat[body].reshape(3, 3) @ origin).reshape(3, 1), along, shown, 1, -1, np.empty((count, 1), np.int32), dist := np.empty((count, 1)), None, count, mujoco.mjMAXVAL)
+            mujoco.mj_multiRay(m, d, (d.xpos[body] + d.xmat[body].reshape(3, 3) @ origins[i]).reshape(3, 1), along, shown, 1, -1, np.empty((count, 1), np.int32), dist := np.empty((count, 1)), None, count, mujoco.mjMAXVAL)
             out[i] = dist[:, 0]
         self._each(run)
         return torch.from_numpy(np.where(out < 0, np.inf, out)).float()
@@ -186,7 +187,7 @@ class WarpWorld(World):
         turned = torch.stack([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y),
                               2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x),
                               2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], 1).view(-1, 3, 3)  # body 축 세 줄 (회전 행렬의 전치)
-        start[:] = wp.to_torch(self.d.xpos)[:, body, None] + torch.tensor([origin], device=self.device) @ turned
+        start[:] = wp.to_torch(self.d.xpos)[:, body, None] + torch.as_tensor(origin, dtype=torch.float, device=self.device).view(-1, 1, 3) @ turned
         along[:] = directions.to(self.device) @ turned
         wp.capture_launch(cast)
         return torch.where(distance < 0, torch.inf, distance)

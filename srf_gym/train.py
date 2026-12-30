@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 import torch
-from rsl_rl.runners import OnPolicyRunner
+from rsl_rl.runners import DistillationRunner, OnPolicyRunner
 
 from .configclass import to_yaml
 from .evaluate import summary
@@ -27,7 +27,8 @@ class Trainer:
     def __init__(self, env, agent, run, on_checkpoint=None):
         self.env, self.run, self.on_checkpoint = env, Path(run), on_checkpoint
         self.steps_per_iteration = agent.num_steps_per_env * env.num_envs
-        self.runner = OnPolicyRunner(VecEnvAdapter(env), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
+        runner = DistillationRunner if hasattr(agent, "student") else OnPolicyRunner  # 따라 배우기 (agents/distillation_agent.py)
+        self.runner = runner(VecEnvAdapter(env), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
         self.runner.logger.git_status_repos = []  # 체크포인트 옆에 git diff 를 적지 않는다
 
     @property

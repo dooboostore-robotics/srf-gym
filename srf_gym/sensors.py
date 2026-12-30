@@ -10,7 +10,7 @@ class RayCaster:
     """body 에 달린 줄들 (라이다)."""
 
     def __init__(self, world, body, directions, groups, origin=(0.0, 0.0, 0.0)):
-        """directions: body 축 기준 (줄, 3). groups: 보이는 geom group 들. origin: body 안에서 쏘는 자리."""
+        """directions: body 축 기준 (줄, 3). groups: 보이는 geom group 들. origin: body 안에서 쏘는 자리 (세상마다 다르면 (세상, 3))."""
         self.world, self.body, self.directions, self.groups, self.origin = world, body, directions, groups, origin
 
     def read(self):
