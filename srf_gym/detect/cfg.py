@@ -31,6 +31,7 @@ class DetectorCfg:
     height: int = 360
     channels: list = field(default_factory=lambda: [32, 48, 96, 160, 224])  # /2 · /4 · /8 · /16 · /32
     deep: int = 3                                               # /32 의 블록 수. 하나면 보는 범위가 400 px 라 화면을 채운 물체의 크기를 못 잰다: 셋이면 655 px
+    more: list = field(default_factory=lambda: [0, 0, 0])       # /4 · /8 · /16 에 더 쌓는 블록의 수
     # ── 학습 ──
     epochs: int = 30
     batch: int = 32
@@ -41,6 +42,7 @@ class DetectorCfg:
     w_giou: float = 2.0                                         # 상자 GIoU: L1 은 작은 물체의 어긋남을 거의 벌하지 않는다
     w_offset: float = 1.0
     w_angle: float = 2.0                                        # (cos 2θ, sin 2θ) 의 제곱 오차. 방향이 없는 것은 (0, 0) 으로 배워 길이가 곧 신뢰도 (L1 은 반 넘는 (0, 0) 에 끌려가 멈춘다)
+    w_teacher: float = 0.0                                      # 선생의 종류별 점수 (rows 의 "teacher") 를 가운데 칸에서 닮게. 0 = 안 본다
     workers: int = 6
     val: int = 500                                              # 에폭마다 val 의 앞 N 장으로 채점 (가장 좋은 mAP50-95 가 best.pt)
     seed: int = 0

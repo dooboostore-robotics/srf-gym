@@ -33,7 +33,7 @@ class DetectorTrainer(SupervisedTrainer):
     # ── 배운다 ──
 
     def make_net(self):
-        return Net(len(self.cfg.classes), self.cfg.channels, self.cfg.deep).to(memory_format=torch.channels_last)
+        return Net(len(self.cfg.classes), self.cfg.channels, self.cfg.deep, self.cfg.more).to(memory_format=torch.channels_last)
 
     def batches(self, epoch):
         return Pictures(self.full + random.sample(self.empty, self.per_epoch - len(self.full)), self.cfg, True).loader()

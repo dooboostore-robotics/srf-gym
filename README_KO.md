@@ -64,7 +64,7 @@ flowchart LR
 | `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
 | `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
 | `srf_gym/supervised.py` | `SupervisedTrainer`: 보상 대신 정답이 달린 그림으로 배운다. 에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록. `export_onnx` 는 두 출력을 견준다 |
-| `srf_gym/detect/` | 내 그림으로 배우는 물체 검출기: 망 · 손실 · 읽기 · 학습 · 내보내기 · 채점, 클래스마다 파일 하나. 배울 때 그림을 바꾸는 것들 (키우기 · 가리기 · 밝기 · 색 · 흐림 · 잡음) 은 과제의 cfg 가 켤 때까지 꺼져 있고, `hidden` 이라 적은 것은 가르치지도 배경이라 하지도 않는다. 종류의 이름은 과제가 준다 |
+| `srf_gym/detect/` | 내 그림으로 배우는 물체 검출기: 망 · 손실 · 읽기 · 학습 · 내보내기 · 채점, 클래스마다 파일 하나. 배울 때 그림을 바꾸는 것들 (키우기 · 가리기 · 밝기 · 색 · 흐림 · 잡음) 은 과제의 cfg 가 켤 때까지 꺼져 있고, `hidden` 이라 적은 것은 가르치지도 배경이라 하지도 않는다. 더 큰 망의 점수를 정답과 같이 가르칠 수 있다 (`w_teacher`, 꺼져 있다). 더 깊은 망 (`deep`, `more`) 은 얕은 망의 가중치에서 시작할 수 있다 (`Net.start_from`): 배우기 전에는 답이 똑같다. 종류의 이름은 과제가 준다 |
 | `srf_gym/synthetic/` | 프로그램이 그린 그림을 카메라 사진처럼: `photo` (렌즈 · 센서 · JPEG) 와 `PictureSet` (나눠 만들고, 멈췄다 이어 만든다) |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
 | `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
