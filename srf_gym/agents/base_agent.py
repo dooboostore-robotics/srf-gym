@@ -22,6 +22,13 @@ class CnnActorCfg(ActorCfg):
 
 
 @configclass
+class RecurrentCnnActorCfg(CnnActorCfg):
+    """기억도 있는 것. class_name: 과제의 "모듈:클래스" """
+    class_name: str = MISSING
+    memory: int = MISSING       # GRU 의 수
+
+
+@configclass
 class CriticCfg:
     class_name = "MLPModel"
     hidden_dims: list = MISSING

@@ -57,8 +57,11 @@ class Trainer:
         if self.on_checkpoint is None:
             return
         self.runner.alg.eval_mode()
+        memory = self.policy.get_hidden_state()  # 기억이 있는 망: 채점은 빈 기억에서 하고, 배우던 판의 것은 돌려놓는다
+        self.policy.reset()
         with torch.inference_mode():
             self.on_checkpoint(self.policy, iteration, lambda tag, value: self.runner.logger.writer.add_scalar(tag, value, iteration))
+        self.policy.reset(hidden_state=memory)
         self.runner.alg.train_mode()
 
 

@@ -23,14 +23,15 @@ def field(term):
 
 
 class Exported(torch.nn.Module):
-    """망 + 행동 단위 · 한계. 입력: 관측, 그리고 영상 묶음마다 하나."""
+    """망 + 행동 단위 · 한계. 입력: 관측, 영상 묶음마다 하나, 그리고 기억이 있으면 그것 (h_in)."""
 
     def __init__(self, net, actions):
         super().__init__()
         self.net, self.actions = net, actions
 
     def forward(self, *observations):
-        return self.actions(self.net(*observations))
+        out = self.net(*observations)
+        return (self.actions(out[0]), *out[1:]) if isinstance(out, tuple) else self.actions(out)  # 기억이 있는 망은 다음 기억도 낸다
 
 
 class PolicyFolder:
@@ -47,9 +48,10 @@ class PolicyFolder:
         self.path.mkdir(parents=True, exist_ok=True)
         actions = env.actions
         net, onnx_path = model.as_onnx(verbose=False), self.path / "policy.onnx"
-        inputs, images = net.input_names, net.input_names[1:]  # "obs" 와 영상 묶음들
+        inputs, images = net.input_names, [name for name in net.input_names if name in env.observations]  # "obs" 와 영상 묶음들 (과 기억)
+        memory = {"h_in": net.get_dummy_inputs()[-1].numpy()} if "h_in" in inputs else {}
         policy = Exported(net, type(actions)(actions.terms)).cpu().eval()
-        torch.onnx.export(policy, net.get_dummy_inputs(), onnx_path, opset_version=18, input_names=inputs, output_names=["actions"], external_data=False, verbose=False)
+        torch.onnx.export(policy, net.get_dummy_inputs(), onnx_path, opset_version=18, input_names=inputs, output_names=net.output_names, external_data=False, verbose=False)
         graph = onnx.load(onnx_path)
         for node in graph.graph.node:  # torch 가 노드마다 파이썬 파일의 경로를 적는다: 배운 사람의 폴더 이름이 정책에 남는다
             del node.metadata_props[:]
@@ -62,6 +64,7 @@ class PolicyFolder:
             "rate_hz": env.rate_hz,
             "observations": [field(t) for t in env.observations[group].terms],
             **({"images": [{"name": name, "size": list(env.observations[name].size), "terms": [t.name for t in env.observations[name].terms], "unit": env.observations[name].terms[0].unit} for name in images]} if images else {}),
+            **({"memory": {"input": "h_in", "output": "h_out", "size": list(memory["h_in"].shape)}} if memory else {}),  # 새 판은 0 에서, 그 뒤는 앞 걸음의 h_out
             "actions": [field(t) | {"limit": max(abs(t.low), abs(t.high))} for t in actions.terms],  # 진짜 [low, high] 는 onnx 안에서 자른다
             "normalization": {"inside_onnx": True, "mean": [round(v, 6) for v in mean.tolist()], "std": [round(v, 6) for v in std.tolist()]},
             "onnx_sha256": sha256(onnx_path),
@@ -75,17 +78,20 @@ class PolicyFolder:
         session = onnxruntime.InferenceSession(onnx_path, options, providers=["CPUExecutionProvider"])
         for sample in samples:
             seen = {"obs": sample["observation"], **{name: sample["images"][name] for name in images}}
-            sample["action"] = session.run(["actions"], {name: np.array([value], np.float32) for name, value in seen.items()})[0][0].tolist()
+            sample["action"] = session.run(["actions"], {name: np.array([value], np.float32) for name, value in seen.items()} | memory)[0][0].tolist()  # 기억은 빈 것으로
         rows = ",\n".join(json.dumps(sample, allow_nan=False) for sample in samples)
         (self.path / "samples.json").write_text(f"[\n{rows}\n]\n")
-        return self.compare(session, policy, mean, std, [env.observations[name].size for name in images])
+        return self.compare(session, policy, mean, std, [env.observations[name].size for name in images], memory)
 
-    def compare(self, session, policy, mean, std, images=(), count=1000):
+    def compare(self, session, policy, mean, std, images=(), memory={}, count=1000):
         random = torch.Generator().manual_seed(0)
         obs = [mean + std * torch.randn(count, len(mean), generator=random), *(torch.rand(count, *size, generator=random) for size in images)]
+        past = [torch.randn(1, count, value.shape[-1], generator=random) for value in memory.values()]
         with torch.inference_mode():
-            wanted = policy(*obs).numpy()
-        got = np.concatenate([session.run(["actions"], {i.name: value[k : k + 1].numpy() for i, value in zip(session.get_inputs(), obs)})[0] for k in range(count)])
+            wanted = policy(*obs, *past)
+        wanted = (wanted[0] if past else wanted).numpy()
+        feed = lambda k: [value[k : k + 1].numpy() for value in obs] + [value[:, k : k + 1].numpy() for value in past]
+        got = np.concatenate([session.run(["actions"], {i.name: value for i, value in zip(session.get_inputs(), feed(k))})[0] for k in range(count)])
         difference = float(np.abs(wanted - got).max())
         if not difference <= self.MAX_DIFFERENCE:  # NaN 도 여기서 걸린다
             raise RuntimeError(f"내보낸 정책이 다르다: 가장 큰 차이 {difference}")
@@ -102,6 +108,7 @@ def record_samples(policy, env, count=12):
     samples = []
     with torch.inference_mode():
         env.random.manual_seed(env.cfg.seed)
+        policy.reset()
         obs = env.reset()
         while len(samples) < count:
             if len(samples) > 0:
