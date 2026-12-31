@@ -97,7 +97,7 @@ class CpuWorld(World):
 
     def step(self, count):
         def run(i, model, data):
-            data.ctrl[:] = self.ctrl[i].numpy()
+            data.qpos[:], data.qvel[:], data.ctrl[:] = self.qpos[i].numpy(), self.qvel[i].numpy(), self.ctrl[i].numpy()  # 과제가 써넣은 것 (벨트의 빠르기 …) 도 물리에 닿게
             mujoco.mj_step(model, data, count)
         self._each(run)
         self._read()

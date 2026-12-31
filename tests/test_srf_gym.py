@@ -125,6 +125,14 @@ class ControlTest(unittest.TestCase):
 
 
 class EnvTest(unittest.TestCase):
+    def test_what_a_task_writes_reaches_the_physics(self):
+        world = cart_world(2)
+        world.qpos[1], world.qvel[1] = -0.5, 1.0
+        world.step(1)
+        self.assertEqual(float(world.qvel[0]), 0.0)
+        self.assertGreater(float(world.qvel[1]), 0.2)
+        self.assertGreater(float(world.qpos[1]), -0.5)
+
     def roll(self, seed):
         env, raw = CartEnv(cart_world(), seed), torch.Generator().manual_seed(5)
         out = [env.reset()["policy"]]
