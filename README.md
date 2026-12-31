@@ -55,7 +55,7 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | File | What it is |
 |---|---|
 | `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: a step is action → physics → termination → reward → reset → observation |
-| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (the learner; what a task must set is `MISSING` and is asked for by name) · `BaseCommand` (what each episode is asked to do) |
+| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (the learner; what a task must set is `MISSING` and is asked for by name) · `RecurrentCnnActorCfg` (pictures and a memory) · `DistillationAgentCfg` (a student drives and learns what a trained teacher would do there) · `BaseCommand` (what each episode is asked to do) |
 | `srf_gym/configclass.py` · `registry.py` | Settings are classes, changed with `env.x.y=value`; `register(id, entry_point, kwargs)` names a task's classes |
 | `srf_gym/terms.py` · `common_terms.py` | Named terms: observation, action, reward, termination, event · the ones most tasks need, ready to use: joint position and speed, previous action, depth image, staying alive, sudden change of action, time out |
 | `srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `DepthCamera`, `ContactSensor` |
@@ -102,6 +102,7 @@ It took 62 seconds without a GPU. In 32 test episodes the policy stopped within 
 
 - Depth only, no color. Every pixel is one ray, so keep the picture small.
 - The picture is a second input of `policy.onnx`, named after its group. The C++ code in srf-examples that runs policies gives the pictures too, in the order of `images` in `policy.yaml`.
+- A policy with a memory has one more input `h_in` and output `h_out` (`memory` in `policy.yaml`): 0 at the start of an episode, then the `h_out` of the step before.
 - Checked on the CPU only. The speed on a GPU has not been measured.
 
 ## Learning from pictures

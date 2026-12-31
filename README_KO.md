@@ -55,7 +55,7 @@ flowchart LR
 | 파일 | 무엇 |
 |---|---|
 | `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: 한 걸음은 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 |
-| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
+| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `RecurrentCnnActorCfg` (영상과 기억) · `DistillationAgentCfg` (student 가 몰면서, 배운 teacher 가 그 자리에서 할 행동을 배운다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
 | `srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
 | `srf_gym/terms.py` · `common_terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 · 과제마다 쓰는 것은 만들어 두었다: 관절 자리와 속도 · 앞 행동 · 뎁스 영상 · 버틴 시간 · 갑자기 바뀐 행동 · 시간 초과 |
 | `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `DepthCamera` · `ContactSensor` |
@@ -102,6 +102,7 @@ GPU 없이 62 초 걸렸다. 채점 32 판에서 배운 정책은 모두 상자 
 
 - 뎁스만 있고 색은 없다. 화소 하나가 광선 하나라 그림은 작게 한다.
 - 영상은 `policy.onnx` 의 둘째 입력이고 이름은 묶음 이름이다. 정책을 돌리는 srf-examples 의 C++ 코드도 `policy.yaml` 의 `images` 차례대로 영상을 준다.
+- 기억이 있는 정책은 입력 `h_in` 과 출력 `h_out` 이 하나씩 더 있다 (`policy.yaml` 의 `memory`): 판을 시작할 때 0, 그 뒤는 앞 걸음의 `h_out` 이다.
 - CPU 에서만 확인했다. GPU 에서의 빠르기는 재지 않았다.
 
 ## 그림을 보고 배우기
