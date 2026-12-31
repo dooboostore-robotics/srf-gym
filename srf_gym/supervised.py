@@ -122,10 +122,15 @@ class SupervisedTrainer:
             print(f"[{epoch}/{cfg.epochs}] 손실 {losses['loss/total']:.3f} · {words} · {minutes:.1f} 분{memory}", flush=True)
 
 
+def averaged(saved):
+    """체크포인트의 이동 평균: 망의 이름 → 가중치"""
+    return {name.removeprefix("module."): value for name, value in saved["ema"].items() if name.startswith("module.")}
+
+
 def load_checkpoint(net, path):
     """체크포인트의 이동 평균을 net 에 넣는다 → {"epoch", "best", …}"""
     saved = torch.load(path, map_location="cpu", weights_only=True)
-    net.load_state_dict({name.removeprefix("module."): value for name, value in saved["ema"].items() if name.startswith("module.")})
+    net.load_state_dict(averaged(saved))
     net.eval()
     return saved
 

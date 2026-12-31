@@ -15,6 +15,7 @@ from srf_gym.detect.answers import Answers
 from srf_gym.detect.cfg import DetectorCfg
 from srf_gym.detect.look import Look
 from srf_gym.detect.loss import loss
+from srf_gym.detect.net import Net
 from srf_gym.detect.patches import Patches
 from srf_gym.detect.pictures import Pictures
 from srf_gym.detect.score import mean_ap, summary
@@ -140,6 +141,18 @@ class DetectTest(unittest.TestCase):
         answers = Answers([row], [said], iou)
         self.assertEqual(answers.at_threshold(), {"precision": 0.5, "recall": 0.5, "false": 1})
         self.assertAlmostEqual(answers.angle([0, 1])["median"], np.degrees(0.1), places=3)
+
+    def test_a_deeper_net_starts_as_the_one_it_grew_from(self):
+        small, deep, picture = Net(2, [4, 4, 8, 8, 8], 1).eval(), Net(2, [4, 4, 8, 8, 8], 2, [1, 0, 2]).eval(), torch.rand(1, 3, 64, 64)
+        deep.start_from(small.state_dict())
+        for a, b in zip(small(picture), deep(picture)):
+            self.assertTrue(torch.equal(a, b))
+        deep.train()(picture)[0].sum().backward()
+        self.assertGreater(float(deep.e3[3].b[1].weight.grad.abs().sum()), 0.0)  # 새 블록도 배운다
+        with self.assertRaises(ValueError):
+            deep.start_from({k: v for k, v in small.state_dict().items() if not k.startswith("smooth")})
+        with self.assertRaises(RuntimeError):
+            Net(2, [4, 4, 8, 8, 8], 1).start_from(deep.state_dict())
 
     def test_scoring_needs_no_torch(self):
         code = "import sys, srf_gym.detect.answers, srf_gym.detect.cfg; sys.exit('torch' in sys.modules)"

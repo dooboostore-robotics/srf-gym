@@ -31,6 +31,7 @@ class DetectorCfg:
     height: int = 360
     channels: list = field(default_factory=lambda: [32, 48, 96, 160, 224])  # /2 · /4 · /8 · /16 · /32
     deep: int = 3                                               # /32 의 블록 수. 하나면 보는 범위가 400 px 라 화면을 채운 물체의 크기를 못 잰다: 셋이면 655 px
+    more: list = field(default_factory=lambda: [0, 0, 0])       # /4 · /8 · /16 에 더 쌓는 블록의 수
     # ── 학습 ──
     epochs: int = 30
     batch: int = 32
