@@ -83,6 +83,27 @@ class DetectTest(unittest.TestCase):
         self.assertGreater(cost(3, 3), 0.5)                  # 물건을 다른 종류라 했다
         self.assertEqual(int(target[0].sum()), 1)
 
+    def test_the_teacher_says_which_kind_and_only_where_it_spoke(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Image.new("RGB", (64, 64)).save(Path(folder) / "a.png")
+            row = {"image": str(Path(folder) / "a.png"), "size": (64, 64), "cls": np.array([0, 0]), "box": np.array([[4, 4, 24, 24], [36, 36, 60, 60]], np.float32), "angle": np.full(2, np.nan, np.float32), "teacher": np.array([[0.6, 0.3], [0, 0]], np.float32)}
+            (_, heat, plain), (_, same, taught) = (Pictures([row], DetectorCfg(classes=["a", "b"], width=64, height=64, w_teacher=w), False)[0] for w in (0.0, 1.0))
+        self.assertTrue(torch.equal(heat, same) and torch.equal(plain, taught[:8]))
+        self.assertEqual((len(plain), len(taught), int((taught[8:].sum(0) > 0).sum())), (8, 10, 1))
+        rest = [torch.rand(1, 2, 16, 16) for _ in range(3)]
+        def cost(w, *there):
+            guess = torch.full((1, 2, 16, 16), 0.1)
+            for (y, x), kinds in there:
+                guess[0, :, y, x] = torch.tensor(kinds)
+            return loss([guess, *rest], heat[None], (taught if w else plain)[None], DetectorCfg(w_teacher=w))
+        self.assertNotIn("teacher", cost(0.0)[1])
+        self.assertAlmostEqual(float(cost(1.0)[0] - cost(1.0)[1]["teacher"]), float(cost(0.0)[0]), places=5)
+        at, silent = (3, 3), (12, 12)
+        teacher = lambda *there: float(cost(1.0, *there)[1]["teacher"])
+        self.assertLess(teacher((at, [0.6, 0.3])), teacher((at, [0.9, 0.05])))
+        self.assertLess(teacher((at, [0.6, 0.3])), teacher((at, [0.3, 0.6])))
+        self.assertEqual(teacher((silent, [0.1, 0.9])), teacher((silent, [0.9, 0.1])))
+
     def test_zoom_moves_the_boxes_with_the_picture(self):
         random.seed(1)
         image = np.zeros((90, 160, 3), np.uint8)
