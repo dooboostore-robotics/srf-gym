@@ -5,7 +5,7 @@ shortcut: body_mass 를 바꿔도 mj_setConst 가 만드는 값 (dof_M0 · invwe
 """
 import copy
 import hashlib
-import queue
+import os
 import xml.etree.ElementTree as ElementTree
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -66,45 +66,42 @@ class World:
 
 
 class CpuWorld(World):
-    def __init__(self, model, num_envs, varied=(), threads=4):
+    def __init__(self, model, num_envs, varied=(), threads=min(8, os.cpu_count() or 1)):
         super().__init__(model, num_envs, "cpu")
-        # 모델은 스레드마다 하나 (메시까지 13 MB 라 세상마다 두면 500 개에 6.5 GB). 세상마다 다른 값은 쓰기 직전에 써넣는다
-        self.models = queue.SimpleQueue()
-        for _ in range(threads):
-            self.models.put(copy.copy(model))
+        # ponytail: 세상마다 다른 값이 있으면 모델도 세상마다 하나 (카멜레온은 15 MB, 500 개에 7 GB). 스레드마다 하나 두고 걸음마다 써넣으면 메모리는 아끼지만 물리가 3.7 배 느리다
+        self.models = [copy.copy(model) for _ in range(num_envs)] if varied else [model] * num_envs
         self.data = [mujoco.MjData(model) for _ in range(num_envs)]
         self.fields = {name: torch.from_numpy(np.stack([getattr(model, name)] * num_envs)).float() for name in varied}
         self.used = {name: value.numpy().copy() for name, value in self.fields.items()}  # 물리가 쓰는 값: set_state 때 fields 에서 옮긴다
-        self.pool = ThreadPoolExecutor(threads)
+        self.pool, self.threads = ThreadPoolExecutor(threads), threads
         self.qpos, self.qvel, self.ctrl = (torch.zeros(num_envs, n) for n in (model.nq, model.nv, model.nu))
         self._read()
 
     def _read(self):
         self.qpos[:] = torch.from_numpy(np.stack([d.qpos for d in self.data]))
         self.qvel[:] = torch.from_numpy(np.stack([d.qvel for d in self.data]))
+        self.pairs = None
 
     def _each(self, run):
-        """세상마다 run(번호, 그 세상의 모델, 그 세상의 data)."""
-        def one(i):
-            model = self.models.get()
-            try:
-                for name, value in self.used.items():
-                    getattr(model, name)[:] = value[i]
-                run(i, model, self.data[i])
-            finally:
-                self.models.put(model)
-        list(self.pool.map(one, range(self.num_envs)))
+        """세상마다 run(번호, 그 세상의 모델, 그 세상의 data). 스레드 수만큼 묶어 나눈다: 세상마다 맡기면 주고받는 데 더 쓴다."""
+        def part(first):
+            for i in range(first, self.num_envs, self.threads):
+                run(i, self.models[i], self.data[i])
+        list(self.pool.map(part, range(self.threads)))
 
     def step(self, count):
+        qpos, qvel, ctrl = self.qpos.numpy(), self.qvel.numpy(), self.ctrl.numpy()
         def run(i, model, data):
-            data.qpos[:], data.qvel[:], data.ctrl[:] = self.qpos[i].numpy(), self.qvel[i].numpy(), self.ctrl[i].numpy()  # 과제가 써넣은 것 (벨트의 빠르기 …) 도 물리에 닿게
+            data.qpos[:], data.qvel[:], data.ctrl[:] = qpos[i], qvel[i], ctrl[i]  # 과제가 써넣은 것 (벨트의 빠르기 …) 도 물리에 닿게
             mujoco.mj_step(model, data, count)
         self._each(run)
         self._read()
 
     def set_state(self, mask, qpos, qvel):
         for name, value in self.fields.items():
-            self.used[name][:] = value.numpy()
+            new, used = value.numpy(), self.used[name]
+            for i in (new != used).reshape(self.num_envs, -1).any(1).nonzero()[0]:
+                getattr(self.models[i], name)[:] = used[i] = new[i]
         for i in mask.nonzero().flatten().tolist():
             d = self.data[i]
             mujoco.mj_resetData(self.model, d)
@@ -125,13 +122,15 @@ class CpuWorld(World):
         return torch.from_numpy(np.where(out < 0, np.inf, out)).float()
 
     def touching(self, first, second):
-        a, b = first.numpy(), second.numpy()
-        out = torch.zeros(self.num_envs, dtype=torch.bool)
-        for i, d in enumerate(self.data):
-            g = d.contact.geom
-            g = g[(g >= 0).all(1)]
-            out[i] = bool(((a[g[:, 0]] & b[g[:, 1]]) | (a[g[:, 1]] & b[g[:, 0]])).any())
-        return out
+        if self.pairs is None:  # 센서마다 다시 모으지 않는다
+            geom = [d.contact.geom for d in self.data]
+            pairs, world = np.concatenate(geom), np.repeat(np.arange(self.num_envs), [len(g) for g in geom])
+            live = (pairs >= 0).all(1)
+            self.pairs = pairs[live, 0], pairs[live, 1], world[live]
+        (one, other, world), a, b = self.pairs, first.numpy(), second.numpy()
+        out = np.zeros(self.num_envs, bool)
+        out[world[(a[one] & b[other]) | (a[other] & b[one])]] = True
+        return torch.from_numpy(out)
 
     def field(self, name):
         return self.fields[name]
