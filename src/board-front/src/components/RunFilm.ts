@@ -65,7 +65,7 @@ export default (w: Window & typeof globalThis) => {
       }
       const film = await (await fetch(address)).blob();
       if (address !== this.shown) return;  // 받는 사이에 다른 것을 골랐다
-      const movie = this.screen.querySelector('video') ?? this.screen.appendChild(createElement<HTMLVideoElement>(w, 'video', { attrs: { controls: '', playsinline: '', loop: '' }, property: { muted: true } })), before = movie.src;
+      const movie = this.screen.querySelector('video') ?? this.screen.appendChild(createElement<HTMLVideoElement>(w, 'video', { property: { controls: true, playsInline: true, loop: true, muted: true } })), before = movie.src;
       movie.src = URL.createObjectURL(film);
       movie.currentTime = 0.1;  // 틀기 전에도 첫 장면이 보이게
       if (before) URL.revokeObjectURL(before);
