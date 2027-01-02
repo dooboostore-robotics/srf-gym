@@ -54,40 +54,45 @@ flowchart LR
 
 | 파일 | 무엇 |
 |---|---|
-| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: 한 걸음은 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 |
-| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `RecurrentCnnActorCfg` (영상과 기억) · `DistillationAgentCfg` (student 가 몰면서, 배운 teacher 가 그 자리에서 할 행동을 배운다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
-| `srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
-| `srf_gym/terms.py` · `common_terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 · 과제마다 쓰는 것은 만들어 두었다: 관절 자리와 속도 · 앞 행동 · 뎁스 영상 · 버틴 시간 · 갑자기 바뀐 행동 · 시간 초과 |
-| `srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `DepthCamera` · `ContactSensor` |
-| `srf_gym/footprint.py` | 로봇의 몸: 모델의 충돌 모양 전부를 바닥에 비춘 다각형, 둘레까지의 틈 |
-| `srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
-| `srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
-| `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
-| `srf_gym/supervised.py` | `SupervisedTrainer`: 보상 대신 정답이 달린 그림으로 배운다. 에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록. `export_onnx` 는 두 출력을 견준다 |
-| `srf_gym/detect/` | 내 그림으로 배우는 물체 검출기: 망 · 손실 · 읽기 · 학습 · 내보내기 · 채점, 클래스마다 파일 하나. 배울 때 그림을 바꾸는 것들 (키우기 · 가리기 · 밝기 · 색 · 흐림 · 잡음) 은 과제의 cfg 가 켤 때까지 꺼져 있고, `hidden` 이라 적은 것은 가르치지도 배경이라 하지도 않는다. 더 큰 망의 점수를 정답과 같이 가르칠 수 있다 (`w_teacher`, 꺼져 있다). 더 깊은 망 (`deep`, `more`) 은 얕은 망의 가중치에서 시작할 수 있다 (`Net.start_from`): 배우기 전에는 답이 똑같다. 종류의 이름은 과제가 준다 |
-| `srf_gym/synthetic/` | 프로그램이 그린 그림을 카메라 사진처럼: `photo` (렌즈 · 센서 · JPEG) 와 `PictureSet` (나눠 만들고, 멈췄다 이어 만든다) |
-| `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
-| `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
-| `srf_gym/pictures.py` | 배우는 동안의 그림: 몇 초마다 배우던 세상 넷을 그대로 `pictures/` 와 보고서에 |
-| `srf_gym/report.py` | `log.jsonl` 과 `report.html` 한 장 (밖에서 받는 것 없음) |
+| `src/srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: 한 걸음은 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 |
+| `src/srf_gym/agents/` · `commands/` | `BaseAgentCfg` (학습자. 과제가 꼭 정할 값은 `MISSING` 이고, 빠지면 이름을 대며 멈춘다) · `RecurrentCnnActorCfg` (영상과 기억) · `DistillationAgentCfg` (student 가 몰면서, 배운 teacher 가 그 자리에서 할 행동을 배운다) · `BaseCommand` (판마다 무엇을 하라고 할까) |
+| `src/srf_gym/configclass.py` · `registry.py` | 설정은 클래스, 덮어쓰기는 `env.x.y=값`. `register(id, entry_point, kwargs)` 로 과제의 클래스들을 이름 짓는다 |
+| `src/srf_gym/terms.py` · `common_terms.py` | 이름 붙은 항목: 관측 · 행동 · 보상 · 종료 · 사건 · 과제마다 쓰는 것은 만들어 두었다: 관절 자리와 속도 · 앞 행동 · 뎁스 영상 · 버틴 시간 · 갑자기 바뀐 행동 · 시간 초과 |
+| `src/srf_gym/articulation.py` · `sensors.py` | 관절 · 모터의 자리를 이름으로 · `RayCaster` · `DepthCamera` · `ContactSensor` |
+| `src/srf_gym/footprint.py` | 로봇의 몸: 모델의 충돌 모양 전부를 바닥에 비춘 다각형, 둘레까지의 틈 |
+| `src/srf_gym/world.py` | MJCF 하나를 N 개로: `WarpWorld` (GPU, mujoco-warp) 와 답을 맞춰 보는 `CpuWorld`. 약속은 같다 |
+| `src/srf_gym/control.py` | `approach` (velocity smoother 의 한 틱) · `VelocityProfile` (사다리꼴 위치 프로파일) |
+| `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, 체크포인트, 체크포인트마다 채점, 이어 배우기 |
+| `src/srf_gym/supervised.py` | `SupervisedTrainer`: 보상 대신 정답이 달린 그림으로 배운다. 에폭 · 이동 평균 · 체크포인트 · 이어 배우기 · 기록. `export_onnx` 는 두 출력을 견준다 |
+| `src/srf_gym/detect/` | 내 그림으로 배우는 물체 검출기: 망 · 손실 · 읽기 · 학습 · 내보내기 · 채점, 클래스마다 파일 하나. 배울 때 그림을 바꾸는 것들 (키우기 · 가리기 · 밝기 · 색 · 흐림 · 잡음) 은 과제의 cfg 가 켤 때까지 꺼져 있고, `hidden` 이라 적은 것은 가르치지도 배경이라 하지도 않는다. 더 큰 망의 점수를 정답과 같이 가르칠 수 있다 (`w_teacher`, 꺼져 있다). 더 깊은 망 (`deep`, `more`) 은 얕은 망의 가중치에서 시작할 수 있다 (`Net.start_from`): 배우기 전에는 답이 똑같다. 종류의 이름은 과제가 준다 |
+| `src/srf_gym/synthetic/` | 프로그램이 그린 그림을 카메라 사진처럼: `photo` (렌즈 · 센서 · JPEG) 와 `PictureSet` (나눠 만들고, 멈췄다 이어 만든다) |
+| `src/srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
+| `src/srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
+| `src/srf_gym/pictures.py` | 배우는 동안: 몇 초마다 배우던 세상 몇 개의 그림 (`pictures/`, 보고서에도), 몇 iteration 마다 한 판의 영상 (`videos/`, ffmpeg 가 있어야 한다) |
+| `src/srf_gym/report.py` | run 이 적는 것: `log.jsonl` (곡선) · `scores.jsonl` (채점마다 세상 하나하나의 값: 구간과 퍼진 모양을 그릴 수 있게) · `measures.json` (좋은 쪽과 글) · 보드와 같은 그래프가 든 `report.html` 한 장 (밖에서 받는 것 없음). 우연으로 날 만한 차이는 비슷으로 적는다 |
+| `src/srf_gym/board.py` | 폴더의 모든 run 을 한 화면에 (TensorBoard 처럼): 한눈에 (판정 · 점수 카드 · 바닥 × 배운 횟수 표 · 영상), 실력 분석 (95% 구간 · 바닥마다 · 퍼진 모양 · 세상 하나하나), 배우는 과정 (상 · 벌, 판이 끝난 까닭), 학습 진단 (저절로 살펴본 것), run 끼리 비교, 모든 기록. 그래프마다 읽는 법 · 표 · CSV 가 펼쳐진다. 배우는 동안 저절로 이어 그린다. 읽기만 하고 이 컴퓨터에서만 열린다 |
+| `configs/lang/` · `<과제>/lang/` · `src/srf_gym/lang.py` | 화면의 글과 과제가 재는 것의 글: `default.yaml` 은 영어, 번역은 그것을 잇는 파일 하나 (`ko.yaml`). 파일을 더하면 오른쪽 위의 고르개에 말이 하나 는다 (`configs/lang` 은 화면을 다시 빌드한다) |
+| `src/board-front/` → `artifacts/board-web/` · `src/report-front/` → `artifacts/report-web/` | 보드와 보고서 (`report.py` 가 값을 넣는 한 장) 의 화면: [Simple Web Component](https://github.com/dooboostore-develop/packages/tree/main/%40dooboostore/simple-web-component) 를 쓴 TypeScript 와, 저마다의 `build.sh` 가 그것으로 만든 것. 빌드한 화면이 저장소에 있어서, 고칠 때만 Node 가 필요하다 |
 
 짜임과 이름은 Isaac Lab 을 따른다 (코드는 베끼지 않았다). 과제는 `PYTHONPATH` 위의 폴더 하나다:
 
 ```text
 <과제>/__init__.py   register(...)
-       env.py  env_cfg.py  agent.py  command.py  reward.py  evaluate.py
+       env.py  env_cfg.py  agent.py  command.py  reward.py  evaluate.py  lang/
 ```
 
 ```bash
 python -m srf_gym.train <과제> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
-python -m srf_gym.train <과제> --picture_interval 10                 # 10 초마다 그림 한 장, 보고서에도. 안 적으면 안 그린다
+python -m srf_gym.train <과제> --picture_interval 60 --picture_envs 4  # 60 초마다 세상 4 개의 그림 한 장, 보고서에도. 안 적으면 안 그린다
+python -m srf_gym.train <과제> --video_interval 100 --video_envs 1     # iteration 100 번마다 아무 세상이나 골라 한 판의 영상. 안 적으면 안 찍는다
+python -m srf_gym.board <과제>/runs                                  # http://127.0.0.1:6006: 모든 run 을 한 화면에, 배우는 동안에도
 python -m srf_gym.train <과제> --num_envs 800 agent.device=mps      # 맥: 물리는 CPU, 망은 애플 GPU
 python -m srf_gym.evaluate <과제> <model_N.pt 또는 견줄 상대>     # 설정은 그 run 의 params/ 에서
 python -m srf_gym.export <model_N.pt> [낼 폴더]
 python -m srf_gym.report <run 폴더>
 ```
 
-run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/` · (켰으면) `pictures/`. 어디서 볼지는 과제가 `env.camera(world)` 로 정한다.
+run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `scores.jsonl` · `measures.json` · `report.html` · `policy/` · (켰으면) `pictures/` · `videos/`. 어디서 볼지는 과제가 `env.camera(world)` 로 정한다.
 
 ## 카메라를 보고 움직이기 배우기
 

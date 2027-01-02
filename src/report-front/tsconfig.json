@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext"],
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowJs": true,
+    "types": [],
+    "paths": {
+      "@dooboostore/simple-web-component-library/*": ["../../../dooboostore-develop/packages/@dooboostore/simple-web-component-library/src/*"],
+      "@dooboostore/*": ["../../../dooboostore-develop/packages/@dooboostore/*/src"]
+    }
+  },
+  "include": ["src"]
+}

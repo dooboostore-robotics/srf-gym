@@ -1,0 +1,20 @@
+import BarList from './BarList.ts';
+import BlockView from './BlockView.ts';
+import ChartCard from './ChartCard.ts';
+import CheckList from './CheckList.ts';
+import DotPlot from './DotPlot.ts';
+import HeatMap from './HeatMap.ts';
+import LanguageSelect from './LanguageSelect.ts';
+import LineChart from './LineChart.ts';
+import RangeChart from './RangeChart.ts';
+import RawView from './RawView.ts';
+import RunFilm from './RunFilm.ts';
+import RunHero from './RunHero.ts';
+import RunList from './RunList.ts';
+import RunView from './RunView.ts';
+import ScoreCards from './ScoreCards.ts';
+import ScoreTable from './ScoreTable.ts';
+import StackChart from './StackChart.ts';
+import TagPicker from './TagPicker.ts';
+
+export const componentFactories: ((w: any) => unknown)[] = [BarList, CheckList, DotPlot, HeatMap, LanguageSelect, LineChart, RangeChart, RawView, RunFilm, RunHero, RunList, ScoreCards, ScoreTable, StackChart, TagPicker, ChartCard, BlockView, RunView];

@@ -13,6 +13,7 @@ from srf_gym.configclass import configclass
 from srf_gym.envs.base_env import BaseEnv
 from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.evaluate import BaseEvaluation, random, zero
+from srf_gym.report import Measure
 from srf_gym.sensors import DepthCamera
 from srf_gym.terms import ActionTerm, EventTerm, ObservationTerm, RewardTerm
 
@@ -80,10 +81,10 @@ class CartCameraEnv(BaseEnv):
 
 
 class CartCameraEvaluation(BaseEvaluation):
-    fields = {"there": "상자 앞에 섬", "gap": "남은 거리 m"}
+    fields = {"there": Measure(1, "%"), "gap": Measure(-1, "m")}
     headline = ("there",)
     main = ["Train/mean_reward", "evaluate/there", "evaluate/gap"]
-    baselines = {"zero": ("가만히", zero), "random": ("아무렇게나", random)}
+    baselines = {"zero": zero, "random": random}
 
     def measure(self, alive, going):
         if going.any():  # 판은 모두 같이 끝난다. 끝난 걸음에는 벌써 새 판이다

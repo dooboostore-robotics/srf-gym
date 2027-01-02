@@ -1,0 +1,9 @@
+@import "../../board-front/assets/board.css";
+:root { --series-1: var(--s1); --series-2: var(--s2); }  /* 과제의 파이썬이 그린 그림이 쓰는 이름 */
+report-page > run-view, .sections { max-width: 1320px; margin: 0 auto; padding: 16px 24px; }
+.sections:empty { display: none; }
+.sections > section { background: var(--surface); border: 1px solid var(--grid); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; } .sections h2, .sections summary { margin-bottom: 8px; } .sections summary { cursor: pointer; font-weight: 600; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 8px 0 20px; } .tiles b { display: block; font-size: 26px; font-weight: 600; line-height: 1.2; } .tiles span { color: var(--ink-2); font-size: 13px; }
+figure { margin: 0; } figcaption { color: var(--ink-2); font-size: 13px; margin-bottom: 4px; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 16px; max-height: 640px; overflow-y: auto; }
+.pictures:has(> :only-child) { grid-template-columns: 1fr; max-height: none; } .pictures img { display: block; width: 100%; height: auto; border-radius: 6px; }

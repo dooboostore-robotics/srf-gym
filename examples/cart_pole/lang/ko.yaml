@@ -1,0 +1,8 @@
+extends: ./default.yaml
+translation:
+  "evaluate/time_out": "끝까지 세움"
+  "evaluate/fallen": "넘어짐"
+  "evaluate/edge": "끝에 닿음"
+  "evaluate/edge.about": "레일 끝까지 밀려난 비율"
+  "baseline/zero": "가만히"
+  "baseline/random": "아무렇게나"

@@ -20,21 +20,21 @@
 
 | 파일 | 클래스 | 뜻 | Isaac Lab 대응 | 첫 판 |
 |---|---|---|---|---|
-| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg` · `SceneCfg` | 여러 세상의 reset · step. 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 | ManagerBasedRLEnv · InteractiveSceneCfg | O |
-| `srf_gym/configclass.py` | `configclass` · `MISSING` · `override` | 설정 = 클래스. `env.x.y=값` 으로 덮어쓴다 | configclass · Hydra | O |
-| `srf_gym/registry.py` | `register` · `Task` | 과제 이름 → 클래스들 | gym.register · load_cfg_from_registry | O |
-| `srf_gym/agents/base_agent.py` | `BaseAgentCfg` | 학습자 설정 바탕. 빠뜨린 값은 모아서 알린다 | RslRlOnPolicyRunnerCfg | O |
-| `srf_gym/commands/base_command.py` | `BaseCommand` | 판마다 줄 일 (장면 · 길 · 물건) 을 뽑는다 | CommandTerm | O |
-| `srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | 이름 · 함수 · 무게로 적는 항목. 항목마다 값을 따로 기록 | Observation / Action / Reward / Termination / Event Manager | O |
-| `srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | 관절 · 모터의 자리 · 라이다 · 닿음 | Articulation · RayCaster · ContactSensor | O |
-| `srf_gym/footprint.py` | `footprint` · `gap` | 로봇의 몸 (모델의 충돌 모양 전부를 바닥에 비춘 다각형) 과 둘레까지의 틈 | 없음 (nav2 의 footprint) | O |
-| `srf_gym/world.py` | `WarpWorld` · `CpuWorld` | MJCF 하나를 N 개로 돌린다. CPU 는 답 맞추기와 디버그용 | SimulationContext | O |
-| `srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | RSL-RL `OnPolicyRunner` 를 부른다: 체크포인트 · 중간 채점 · 이어 배우기 | isaaclab_rl 의 train.py · RslRlVecEnvWrapper | O |
-| `srf_gym/evaluate.py` | `BaseEvaluation` | 세상마다 한 판. 정책과 견줄 상대를 같은 자로 | play.py 에 없는 것 | O |
-| `srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, 내보낸 뒤 두 출력을 견준다 | exporter.py | O |
-| `srf_gym/report.py` | `Report` | `report.html` 한 장 (밖에서 받는 것 없음) | 없음 | O |
-| `srf_gym/distill.py` | `Teacher` · `Student` 설정 | RSL-RL `Distillation` 을 부른다 | DistillationRunner | 나중 |
-| `srf_gym/curriculum.py` | `Curriculum` | 성공률에 따라 폭을 넓힌다 | CurriculumManager | 나중 |
+| `src/srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg` · `SceneCfg` | 여러 세상의 reset · step. 행동 → 물리 → 종료 → 보상 → 되돌리기 → 관측 | ManagerBasedRLEnv · InteractiveSceneCfg | O |
+| `src/srf_gym/configclass.py` | `configclass` · `MISSING` · `override` | 설정 = 클래스. `env.x.y=값` 으로 덮어쓴다 | configclass · Hydra | O |
+| `src/srf_gym/registry.py` | `register` · `Task` | 과제 이름 → 클래스들 | gym.register · load_cfg_from_registry | O |
+| `src/srf_gym/agents/base_agent.py` | `BaseAgentCfg` | 학습자 설정 바탕. 빠뜨린 값은 모아서 알린다 | RslRlOnPolicyRunnerCfg | O |
+| `src/srf_gym/commands/base_command.py` | `BaseCommand` | 판마다 줄 일 (장면 · 길 · 물건) 을 뽑는다 | CommandTerm | O |
+| `src/srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | 이름 · 함수 · 무게로 적는 항목. 항목마다 값을 따로 기록 | Observation / Action / Reward / Termination / Event Manager | O |
+| `src/srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | 관절 · 모터의 자리 · 라이다 · 닿음 | Articulation · RayCaster · ContactSensor | O |
+| `src/srf_gym/footprint.py` | `footprint` · `gap` | 로봇의 몸 (모델의 충돌 모양 전부를 바닥에 비춘 다각형) 과 둘레까지의 틈 | 없음 (nav2 의 footprint) | O |
+| `src/srf_gym/world.py` | `WarpWorld` · `CpuWorld` | MJCF 하나를 N 개로 돌린다. CPU 는 답 맞추기와 디버그용 | SimulationContext | O |
+| `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | RSL-RL `OnPolicyRunner` 를 부른다: 체크포인트 · 중간 채점 · 이어 배우기 | isaaclab_rl 의 train.py · RslRlVecEnvWrapper | O |
+| `src/srf_gym/evaluate.py` | `BaseEvaluation` | 세상마다 한 판. 정책과 견줄 상대를 같은 자로 | play.py 에 없는 것 | O |
+| `src/srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, 내보낸 뒤 두 출력을 견준다 | exporter.py | O |
+| `src/srf_gym/report.py` | `Report` | `report.html` 한 장 (밖에서 받는 것 없음) | 없음 | O |
+| `src/srf_gym/distill.py` | `Teacher` · `Student` 설정 | RSL-RL `Distillation` 을 부른다 | DistillationRunner | 나중 |
+| `src/srf_gym/curriculum.py` | `Curriculum` | 성공률에 따라 폭을 넓힌다 | CurriculumManager | 나중 |
 
 - C++ 뼈대 (`include/srf_gym/{env,tasks,vec}` 빈 폴더 · CMakeLists.txt) 는 1 단계에서 치웠다: 파이썬 패키지뿐이다.
 - 이름의 결: 파일 · 파라미터는 snake_case, 토픽은 로봇 이름 그대로 (`joint_states`, `scan`, `cmd_vel`).
@@ -271,7 +271,7 @@ trained: {commit: ..., seed: ..., steps: ..., model_sha256: ...}  # model_sha256
 
 ## 9. report.html
 
-학습 곡선 (보상 · 성공률 · 길이) · 행동이 끝 값에 붙었나 (흔들기 std · 출력 크기 · 끝 값의 몫 · 명령 변화: 과제가 고르지 않아도 늘) · 보상 항목별 곡선 · 중간 평가 표 · 기본 정책과 견주기 · 넘침과 NaN 수 · 초당 걸음 · 설정 전체 (`params/{env,agent}.yaml` 과 같다) · 커밋 · 씨 · 모델 해시. 토큰 · 주소 · 사용자 이름 · 홈 경로는 넣지 않는다 (경로는 저장소 기준으로).
+보드와 같은 화면을 run 하나만, 파일 한 장으로 (`window.REPORT`): 한눈에 · 실력 분석 · 배우는 과정 · 학습 진단 · 모든 기록. 학습 곡선 (보상 · 성공률 · 길이) · 행동이 끝 값에 붙었나 (흔들기 std · 출력 크기 · 끝 값의 몫 · 명령 변화: 과제가 고르지 않아도 늘) · 보상 항목별 곡선 · 중간 채점 (95% 구간, 바닥마다, 세상 하나하나) · 기본 정책과 견주기 · 넘침과 NaN 수 · 초당 걸음 · 설정 전체 (`params/{env,agent}.yaml` 과 같다) · 커밋 · 씨 · 모델 해시. 토큰 · 주소 · 사용자 이름 · 홈 경로는 넣지 않는다 (경로는 저장소 기준으로).
 
 ## 10. 단계와 합격선
 

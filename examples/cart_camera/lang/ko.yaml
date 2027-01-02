@@ -1,0 +1,6 @@
+extends: ./default.yaml
+translation:
+  "evaluate/there": "상자 앞에 섬"
+  "evaluate/gap": "남은 거리"
+  "baseline/zero": "가만히"
+  "baseline/random": "아무렇게나"

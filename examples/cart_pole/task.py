@@ -11,6 +11,7 @@ from srf_gym.configclass import configclass
 from srf_gym.envs.base_env import BaseEnv
 from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.evaluate import BaseEvaluation, random, zero
+from srf_gym.report import Measure
 from srf_gym.terms import ActionTerm, EventTerm, RewardTerm, TerminationTerm
 
 
@@ -75,7 +76,7 @@ class CartPoleEnv(BaseEnv):
 
 
 class CartPoleEvaluation(BaseEvaluation):
-    fields = {"time_out": "끝까지 세움", "fallen": "넘어짐", "edge": "끝에 닿음"}
+    fields = {"time_out": Measure(1, "%"), "fallen": Measure(-1, "%"), "edge": Measure(-1, "%")}
     headline = ("time_out",)
     main = ["Train/mean_reward", "evaluate/time_out"]
-    baselines = {"zero": ("가만히", zero), "random": ("아무렇게나", random)}
+    baselines = {"zero": zero, "random": random}

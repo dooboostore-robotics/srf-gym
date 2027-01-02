@@ -20,21 +20,21 @@ Dependencies go one way only: `examples/rl_recycling/ml/rl_*` (Python, training 
 
 | File | Class | Meaning | In Isaac Lab | First version |
 |---|---|---|---|---|
-| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg` · `SceneCfg` | reset · step of many worlds. Action → physics → end → reward → reset → observation | ManagerBasedRLEnv · InteractiveSceneCfg | yes |
-| `srf_gym/configclass.py` | `configclass` · `MISSING` · `override` | Settings = classes. `env.x.y=value` overrides | configclass · Hydra | yes |
-| `srf_gym/registry.py` | `register` · `Task` | Task name → classes | gym.register · load_cfg_from_registry | yes |
-| `srf_gym/agents/base_agent.py` | `BaseAgentCfg` | Base of the learner settings. Missing values are reported all together | RslRlOnPolicyRunnerCfg | yes |
-| `srf_gym/commands/base_command.py` | `BaseCommand` | Draws what each episode is given (scene · path · object) | CommandTerm | yes |
-| `srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | Terms written as name, function, weight. Each term's value is logged separately | Observation / Action / Reward / Termination / Event Manager | yes |
-| `srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | Places of joints and motors · lidar · touch | Articulation · RayCaster · ContactSensor | yes |
-| `srf_gym/footprint.py` | `footprint` · `gap` | The robot's body (all collision shapes of the model projected on the floor as a polygon) and the gap to what is around | none (footprint of nav2) | yes |
-| `srf_gym/world.py` | `WarpWorld` · `CpuWorld` | Runs one MJCF as N copies. The CPU one is for checking answers and debugging | SimulationContext | yes |
-| `srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | Calls RSL-RL's `OnPolicyRunner`: checkpoints · scoring on the way · resuming | train.py of isaaclab_rl · RslRlVecEnvWrapper | yes |
-| `srf_gym/evaluate.py` | `BaseEvaluation` | One episode per world. Policy and what it is compared with, on the same ruler | not in play.py | yes |
-| `srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, compares the two outputs after exporting | exporter.py | yes |
-| `srf_gym/report.py` | `Report` | One `report.html` (fetches nothing from outside) | none | yes |
-| `srf_gym/distill.py` | settings of `Teacher` · `Student` | Calls RSL-RL's `Distillation` | DistillationRunner | later |
-| `srf_gym/curriculum.py` | `Curriculum` | Widens the ranges with the success rate | CurriculumManager | later |
+| `src/srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg` · `SceneCfg` | reset · step of many worlds. Action → physics → end → reward → reset → observation | ManagerBasedRLEnv · InteractiveSceneCfg | yes |
+| `src/srf_gym/configclass.py` | `configclass` · `MISSING` · `override` | Settings = classes. `env.x.y=value` overrides | configclass · Hydra | yes |
+| `src/srf_gym/registry.py` | `register` · `Task` | Task name → classes | gym.register · load_cfg_from_registry | yes |
+| `src/srf_gym/agents/base_agent.py` | `BaseAgentCfg` | Base of the learner settings. Missing values are reported all together | RslRlOnPolicyRunnerCfg | yes |
+| `src/srf_gym/commands/base_command.py` | `BaseCommand` | Draws what each episode is given (scene · path · object) | CommandTerm | yes |
+| `src/srf_gym/terms.py` | `ObservationTerm` · `ActionTerm` · `RewardTerm` · `TerminationTerm` · `EventTerm` | Terms written as name, function, weight. Each term's value is logged separately | Observation / Action / Reward / Termination / Event Manager | yes |
+| `src/srf_gym/articulation.py` · `sensors.py` | `Articulation` · `RayCaster` · `ContactSensor` | Places of joints and motors · lidar · touch | Articulation · RayCaster · ContactSensor | yes |
+| `src/srf_gym/footprint.py` | `footprint` · `gap` | The robot's body (all collision shapes of the model projected on the floor as a polygon) and the gap to what is around | none (footprint of nav2) | yes |
+| `src/srf_gym/world.py` | `WarpWorld` · `CpuWorld` | Runs one MJCF as N copies. The CPU one is for checking answers and debugging | SimulationContext | yes |
+| `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | Calls RSL-RL's `OnPolicyRunner`: checkpoints · scoring on the way · resuming | train.py of isaaclab_rl · RslRlVecEnvWrapper | yes |
+| `src/srf_gym/evaluate.py` | `BaseEvaluation` | One episode per world. Policy and what it is compared with, on the same ruler | not in play.py | yes |
+| `src/srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, compares the two outputs after exporting | exporter.py | yes |
+| `src/srf_gym/report.py` | `Report` | One `report.html` (fetches nothing from outside) | none | yes |
+| `src/srf_gym/distill.py` | settings of `Teacher` · `Student` | Calls RSL-RL's `Distillation` | DistillationRunner | later |
+| `src/srf_gym/curriculum.py` | `Curriculum` | Widens the ranges with the success rate | CurriculumManager | later |
 
 - The C++ skeleton (empty folders `include/srf_gym/{env,tasks,vec}` · CMakeLists.txt) was removed in stage 1: there is only the Python package.
 - Naming: files and parameters in snake_case, topics as on the robot (`joint_states`, `scan`, `cmd_vel`).
@@ -271,7 +271,7 @@ How many are needed to say something (two-sided 5 %, power 80 %, paired by seed,
 
 ## 9. report.html
 
-Learning curves (reward · success rate · length) · whether actions stick to the ends of their range (exploration std · output size · share at the ends · command change: always, without the task choosing them) · a curve per reward term · table of evaluations on the way · comparison with the baseline policy · number of overflows and NaN · steps per second · all settings (the same as `params/{env,agent}.yaml`) · commit · seed · model hash. Tokens · addresses · user names · home paths are left out (paths are relative to the repository).
+The same page as the board, for one run, in one file (`window.REPORT`): overview, skill, learning, health, every record. Learning curves (reward · success rate · length) · whether actions stick to the ends of their range (exploration std · output size · share at the ends · command change: always, without the task choosing them) · a curve per reward term · evaluations on the way with 95 % intervals, by situation and world by world · comparison with the baseline policy · number of overflows and NaN · steps per second · all settings (the same as `params/{env,agent}.yaml`) · commit · seed · model hash. Tokens · addresses · user names · home paths are left out (paths are relative to the repository).
 
 ## 10. Stages and pass lines
 

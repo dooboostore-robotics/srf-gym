@@ -1,0 +1,6 @@
+# The texts people read, in English. A translation is a file next to this one, named by its language (ko.yaml), that extends it
+translation:
+  "evaluate/there": "Stopped in front of the box"
+  "evaluate/gap": "Distance left"
+  "baseline/zero": "Doing nothing"
+  "baseline/random": "Random"

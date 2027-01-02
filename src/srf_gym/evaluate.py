@@ -1,12 +1,15 @@
 """정책을 한 판씩 굴려 채점한다. 무엇을 재고 누구와 견주는지는 과제의 evaluate.py (BaseEvaluation 을 상속) 가 정한다.
   python -m srf_gym.evaluate <과제> <model_N.pt | 견줄 상대> [env.이름=값 …]
-배운 정책이면 설정은 그 run 의 params/ 에서 읽는다."""
+배운 정책이면 설정은 그 run 의 params/ 에서 읽는다. 덮어쓴 값이 없으면 점수를 그 run 의 scores.jsonl 에도 적는다 (보드와 보고서가 그린다)."""
 import argparse
+import re
 from pathlib import Path
 
 import torch
 
+from . import lang
 from .registry import Task
+from .report import Report
 
 
 def zero(env):
@@ -22,10 +25,11 @@ def summary(result, mask=slice(None)):
 
 
 class BaseEvaluation:
-    fields = {}     # 재는 것: {이름: 제목}. 종료 항목의 이름은 저절로 센다
-    headline = ()   # 보고서 맨 위에 크게 보일 것 (비율)
+    fields = {}     # 재는 것: {이름: Measure}. 종료 항목의 이름은 저절로 센다. 글은 모두 과제의 lang 폴더에
+    notes = {}      # 그 밖의 기록을 어떻게 읽나: {기록 이름: Measure}
+    headline = ()   # 보고서 맨 위에 크게 보일 것
     main = []       # 먼저 보일 학습 곡선
-    baselines = {}  # 견줄 상대: {이름: (제목, env → act)}. act(관측) → 망의 출력 (자르기 전)
+    baselines = {}  # 견줄 상대: {이름: env → act}. 이름의 글은 "baseline/<이름>". act(관측) → 망의 출력 (자르기 전)
     extras = {}     # 채점 말고 부를 것: {이름: env → 없음}
 
     def __init__(self, env):
@@ -42,17 +46,12 @@ class BaseEvaluation:
         return {}
 
     def groups(self):
-        """{제목: 세상마다 참 · 거짓}"""
-        return {"채점 장면": torch.ones(self.env.num_envs, dtype=torch.bool)}
+        """{이름: 세상마다 참 · 거짓}. 글은 "group/<이름>" """
+        return {"all": torch.ones(self.env.num_envs, dtype=torch.bool)}
 
     def curves(self, result):
         """체크포인트마다 기록할 것."""
         return {f"evaluate/{name}": value for name, value in summary(result).items()}
-
-    def tables(self, results):
-        """results: {정책 이름: 채점}"""
-        return [(f"{title} {int(mask.sum())} 개에서 한 판씩", [["정책", *self.fields.values()], *[[name, *summary(r, mask).values()] for name, r in results.items()]])
-                for title, mask in self.groups().items()]
 
     def figures(self, result):
         """[(제목, HTML)]"""
@@ -97,13 +96,16 @@ def main():
         if args.policy in evaluation.extras:
             return evaluation.extras[args.policy](env)
         if args.policy in evaluation.baselines:
-            act = evaluation.baselines[args.policy][1](env)
+            act = evaluation.baselines[args.policy](env)
         else:
             from .train import load_policy
             act = load_policy(env, agent, args.policy)
         result = evaluation.rollout(act)
-    for title, mask in evaluation.groups().items():
-        print(f"{title} ({int(mask.sum())}): " + " · ".join(f"{evaluation.fields[name]} {value:.3f}" for name, value in summary(result, mask).items()))
+    texts = lang.tables(lang.OURS, task.folder / "lang")
+    for name, mask in evaluation.groups().items():
+        print(f"{lang.say(texts, f'group/{name}')} ({int(mask.sum())}): " + " · ".join(f"{lang.say(texts, f'evaluate/{field}')} {value:.3f}" for field, value in summary(result, mask).items()))
+    if (found := re.fullmatch(r"model_(\d+)\.pt", Path(args.policy).name)) and not args.overrides:
+        Report(Path(args.policy).resolve().parents[1]).score(result, evaluation.groups(), iteration=int(found[1]))
 
 
 if __name__ == "__main__":

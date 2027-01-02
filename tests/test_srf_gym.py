@@ -1,8 +1,15 @@
 """.venv/bin/python -m unittest discover -s tests"""
+import hashlib
 import json
+import re
+import shutil
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import mujoco
@@ -10,14 +17,16 @@ import torch
 import yaml
 from srf_gym.control import VelocityProfile, approach
 from srf_gym.agents.base_agent import ActorCfg, BaseAgentCfg, CriticCfg, PPOCfg
+from srf_gym.board import Board, handler
 from srf_gym.configclass import configclass, missing, override, to_yaml, update
 from srf_gym.envs.base_env import BaseEnv
 from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.common_terms import action_change, alive, joint_position, joint_velocity, previous_action
 from srf_gym.export import PolicyFolder, export
 from srf_gym.registry import Task
-from srf_gym.pictures import Pictures
-from srf_gym.report import HEALTH, Report, pictures
+from srf_gym.pictures import Pictures, Videos
+from srf_gym import lang
+from srf_gym.report import COMMON, Measure, Report, pictures
 from srf_gym.sensors import DepthCamera
 from srf_gym.terms import ActionTerm, EventTerm, ObservationGroup, ObservationTerm, RewardTerm, TerminationTerm
 from srf_gym.train import Trainer, load_policy
@@ -291,6 +300,25 @@ class ModelHashTest(unittest.TestCase):
             self.assertNotEqual(here, make(f"{t}/d", b"mesh", size="2"))
 
 
+class BuiltTest(unittest.TestCase):
+    def test_the_pages_are_built_from_these_sources(self):
+        """artifacts/*-web 은 빌드한 것을 커밋한다: src/*-front 이 말하는 그대로인지 (node 없이)"""
+        here = Path(__file__).parents[1]
+        def digest(folder, names=None):
+            total = hashlib.sha256()
+            for name in names or sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and p.name not in (".DS_Store", "build.json")):
+                total.update(name.encode() + b"\n" + (folder / name).read_bytes())
+            return total.hexdigest()
+        for page in ("board", "report"):
+            front, web = here / "src" / f"{page}-front", here / "artifacts" / f"{page}-web"
+            note = json.loads((web / "build.json").read_text())
+            found = {"build": digest(front, ["build.mjs"]), "src": digest(front / "src"), "assets": digest(front / "assets"), "lang": digest(here / "configs/lang"), "built": digest(web)}
+            if page == "report":  # 그래프는 보드의 것을 쓴다
+                found["board"] = digest(here / "src/board-front/src") + digest(here / "src/board-front/assets")
+            self.assertEqual({name: note[name] for name in found}, found, f"src/{page}-front/build.sh 을 돌린다")
+            self.assertRegex(note["packages"], r"^[0-9a-f]{40}$")
+
+
 class TrainTest(unittest.TestCase):
     def test_same_seed_learns_the_same(self):
         def learn(folder):
@@ -323,7 +351,7 @@ class TrainTest(unittest.TestCase):
         def learn(folder, every):
             torch.manual_seed(0)
             env = CartEnv(cart_world())
-            trainer = Trainer(env, CartAgentCfg(), folder, pictures=Pictures(env, Path(folder) / "pictures", every) if every else None)
+            trainer = Trainer(env, CartAgentCfg(), folder, recorders=[Pictures(env, Path(folder) / "pictures", every)] if every else [])
             trainer.learn(2)
             return trainer.policy.state_dict()
         with tempfile.TemporaryDirectory() as plain, tempfile.TemporaryDirectory() as drawn, tempfile.TemporaryDirectory() as once:
@@ -337,9 +365,49 @@ class TrainTest(unittest.TestCase):
             for k in range(250):
                 (folder / f"{k:06d}_{90 * k:06d}.jpg").write_bytes(one.read_bytes())
             shown = pictures(folder)
-            self.assertEqual(shown.count("data:image/jpeg;base64,"), 200)
-            self.assertIn("249 번째 · 373분 30초", shown)
-            self.assertEqual(pictures(Path(plain) / "pictures"), "")
+            self.assertEqual(len(shown), 200)
+            self.assertEqual(shown[-1][:2], (249, 22410))
+            self.assertEqual(pictures(Path(plain) / "pictures"), [])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg 가 없다")
+    def test_videos_while_it_learns(self):
+        """iteration 둘마다 하나, 한 판이 끝나면 끝난다. 배우는 것은 그대로다. 보드는 run 안의 것만 내준다"""
+        def learn(folder, film):
+            torch.manual_seed(0)
+            env = CartEnv(cart_world())
+            videos = [Videos(env, Path(folder) / "videos", 2, 2)] if film else []
+            trainer = Trainer(env, CartAgentCfg(), folder, recorders=videos)
+            trainer.learn(6)
+            for video in videos:
+                video.close()
+            return trainer.policy.state_dict()
+        with tempfile.TemporaryDirectory() as folder:
+            runs = Path(folder) / "runs"
+            first, again = learn(runs / "20270101-000000_plain", False), learn(runs / "20270102-000000_film", True)
+            self.assertTrue(all(torch.equal(first[k], again[k]) for k in first))
+            made = sorted((runs / "20270102-000000_film" / "videos").iterdir())
+            self.assertEqual([path.suffix for path in made], [".mp4"] * len(made))
+            self.assertGreaterEqual(len(made), 2)
+            self.assertEqual(len({int(path.name[:6]) // 2 for path in made}), len(made))
+
+            board = Board(runs)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), handler(board))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            def ask(path, host=None):
+                request = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", headers={"Host": host} if host else {})
+                try:
+                    return urllib.request.urlopen(request).read()
+                except urllib.error.HTTPError as error:
+                    return error.code
+            self.assertEqual([run["name"] for run in json.loads(ask("/api/runs"))["runs"]], ["20270102-000000_film", "20270101-000000_plain"])
+            whole = json.loads(ask("/api/log?run=20270102-000000_film"))
+            self.assertEqual(len(whole["series"]["Loss/value"]), 6)
+            self.assertEqual(json.loads(ask(f"/api/log?run=20270102-000000_film&after={whole['at']}"))["series"], {})
+            self.assertEqual(ask(f"/videos?run=20270102-000000_film&name={made[0].name}"), made[0].read_bytes())
+            for bad in ("/videos?run=20270102-000000_film&name=../log.jsonl", "/api/log?run=../..", "/videos?run=..&name=1_1.mp4", "/log.jsonl"):
+                self.assertEqual(ask(bad), 404, bad)
+            self.assertEqual(ask("/api/runs", "evil.example"), 403)
+            server.shutdown(), server.server_close()
 
     def test_train_resume_export_report(self):
         torch.manual_seed(0)
@@ -372,11 +440,48 @@ class TrainTest(unittest.TestCase):
                 out = session.run(None, {"obs": torch.tensor([[x, -x]]).numpy()})[0]
                 self.assertTrue(-0.5 <= out[0, 0] <= 1.5)
 
-            page = Report(second).write("시험 <제목>", [("1", "값")], ["Loss/value"], [("표", [["이름", "값"], ["a", 1.0]])], [], "seed: 1").read_text()
-            self.assertIn("시험 &lt;제목&gt;", page)
-            self.assertTrue(all(name.replace(">", "&gt;") in page for name in HEALTH.values()))
-            self.assertNotIn("http", page)
-            self.assertNotIn(folder, page)
+            report = Report(second)
+            report.explain(["Loss/value", "evaluate/score"], ["score"], {"evaluate/score": Measure(1, "%", limit=0.5)}, {"en": {"evaluate/score": "Score </script><x>"}})
+            groups, worlds = {"all": torch.ones(3, dtype=torch.bool), "hard": torch.tensor([False, True, True])}, torch.tensor([0.0, 1.0, 1.0])
+            report.score({"score": worlds * 0}, groups, baseline="random")
+            for iteration, result in ((2, worlds), (0, worlds * 0), (2, worlds)):  # 다시 채점하면 앞의 것을 바꾼다
+                report.score({"score": result}, groups, iteration=iteration)
+            self.assertEqual([(one["iteration"], one["baseline"], sum(one["values"]["score"])) for one in report.scores()], [(None, "random", 0), (0, None, 0), (2, None, 2)])
+            self.assertEqual(report.scores()[0]["groups"], {"all": [0, 1, 2], "hard": [1, 2]})
+
+            page = report.write([("그림", "<svg></svg>")]).read_text()
+            said = page.split("window.REPORT = ")[1].split(";</script>")[0]  # 글 속의 </script> 에서 끊기지 않는다
+            self.assertNotIn("<", said)
+            run = json.loads(said)["run"]
+            self.assertEqual((run["last"], run["headline"], run["measures"]["evaluate/score"], run["figures"]), (2, ["score"], [1, "%", 0.5], [["그림", "<svg></svg>"]]))
+            self.assertEqual([i for i, _ in run["series"]["Loss/value"]], [0, 1, 2])
+            self.assertNotIn(folder, said)
+            self.assertEqual(Report(second).write().read_text(), page)  # 나중에 다시 만들어도 같다
+
+            third = Report(Path(folder) / "c")  # 이어 배우기: 견줄 상대의 값이 같을 때만 앞의 채점을 잇는다
+            third.run.mkdir()
+            third.score({"score": worlds}, groups, baseline="random")
+            third.carry(second)
+            self.assertEqual(len(third.scores()), 1)
+            third.score({"score": worlds * 0}, groups, baseline="random")
+            third.carry(second)
+            self.assertEqual(third.scores(), report.scores())
+
+
+class LangTest(unittest.TestCase):
+    def test_every_language_says_the_same_things(self):
+        here = Path(__file__).parents[1]
+        keys = lambda path: set(yaml.safe_load(path.read_text())["translation"])
+        for folder in (here / "configs/lang", *here.glob("examples/*/lang")):
+            self.assertEqual(keys(folder / "default.yaml"), keys(folder / "ko.yaml"), folder)
+        found = lang.tables(lang.OURS)
+        self.assertEqual(sorted(found), ["en", "ko"])
+        self.assertEqual([tag for tag in COMMON if tag not in found["ko"]], [])
+        for name, text in found["en"].items():  # 값이 들어갈 자리의 수
+            self.assertEqual(text.count("%s"), found["ko"][name].count("%s"), name)
+        code = "".join(path.read_text() for path in (here / "src/board-front/src").rglob("*.ts"))
+        self.assertEqual([key for key in re.findall(r"\btr\('([\w./]+)'", code) if key not in found["en"]], [])
+
 
 
 if __name__ == "__main__":

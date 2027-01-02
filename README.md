@@ -54,40 +54,45 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 
 | File | What it is |
 |---|---|
-| `srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: a step is action → physics → termination → reward → reset → observation |
-| `srf_gym/agents/` · `commands/` | `BaseAgentCfg` (the learner; what a task must set is `MISSING` and is asked for by name) · `RecurrentCnnActorCfg` (pictures and a memory) · `DistillationAgentCfg` (a student drives and learns what a trained teacher would do there) · `BaseCommand` (what each episode is asked to do) |
-| `srf_gym/configclass.py` · `registry.py` | Settings are classes, changed with `env.x.y=value`; `register(id, entry_point, kwargs)` names a task's classes |
-| `srf_gym/terms.py` · `common_terms.py` | Named terms: observation, action, reward, termination, event · the ones most tasks need, ready to use: joint position and speed, previous action, depth image, staying alive, sudden change of action, time out |
-| `srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `DepthCamera`, `ContactSensor` |
-| `srf_gym/footprint.py` | The robot's body on the floor, from every collision shape of the model, and the gap to what is around it |
-| `srf_gym/world.py` | One MJCF, N times: `WarpWorld` (GPU, mujoco-warp) and `CpuWorld` (to check it) behind one interface |
-| `srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
-| `srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, checkpoints, a score at each checkpoint, resume |
-| `srf_gym/supervised.py` | `SupervisedTrainer`: learning from labelled pictures instead of rewards. Epochs, moving average, checkpoints, resume, log; `export_onnx` compares the two outputs |
-| `srf_gym/detect/` | An object detector to train on your own pictures: network, loss, reading, training, export and scoring, one class per file. Changes while learning (zoom, patches, brightness, color, blur, noise) are off until the task's cfg turns them on, and things marked `hidden` are neither taught nor called background. The scores of a larger network can be taught beside the answers (`w_teacher`, off). A deeper network (`deep`, `more`) can start from the weights of a shallower one (`Net.start_from`): it answers the same until it learns. The class names come from the task |
-| `srf_gym/synthetic/` | Pictures drawn by a program, made to look like a camera's: `photo` (lens, sensor, JPEG) and `PictureSet` (makes a set in pieces, goes on after a stop) |
-| `srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
-| `srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
-| `srf_gym/pictures.py` | Pictures while it learns: every so many seconds four of the worlds as they are, into `pictures/` and the report |
-| `srf_gym/report.py` | `log.jsonl` and one self-contained `report.html` |
+| `src/srf_gym/envs/` | `BaseEnv` · `BaseEnvCfg`: a step is action → physics → termination → reward → reset → observation |
+| `src/srf_gym/agents/` · `commands/` | `BaseAgentCfg` (the learner; what a task must set is `MISSING` and is asked for by name) · `RecurrentCnnActorCfg` (pictures and a memory) · `DistillationAgentCfg` (a student drives and learns what a trained teacher would do there) · `BaseCommand` (what each episode is asked to do) |
+| `src/srf_gym/configclass.py` · `registry.py` | Settings are classes, changed with `env.x.y=value`; `register(id, entry_point, kwargs)` names a task's classes |
+| `src/srf_gym/terms.py` · `common_terms.py` | Named terms: observation, action, reward, termination, event · the ones most tasks need, ready to use: joint position and speed, previous action, depth image, staying alive, sudden change of action, time out |
+| `src/srf_gym/articulation.py` · `sensors.py` | Joint and actuator places by name · `RayCaster`, `DepthCamera`, `ContactSensor` |
+| `src/srf_gym/footprint.py` | The robot's body on the floor, from every collision shape of the model, and the gap to what is around it |
+| `src/srf_gym/world.py` | One MJCF, N times: `WarpWorld` (GPU, mujoco-warp) and `CpuWorld` (to check it) behind one interface |
+| `src/srf_gym/control.py` | `approach` (one tick of a velocity smoother) and `VelocityProfile` (a trapezoid position profile) |
+| `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer`: RSL-RL PPO, checkpoints, a score at each checkpoint, resume |
+| `src/srf_gym/supervised.py` | `SupervisedTrainer`: learning from labelled pictures instead of rewards. Epochs, moving average, checkpoints, resume, log; `export_onnx` compares the two outputs |
+| `src/srf_gym/detect/` | An object detector to train on your own pictures: network, loss, reading, training, export and scoring, one class per file. Changes while learning (zoom, patches, brightness, color, blur, noise) are off until the task's cfg turns them on, and things marked `hidden` are neither taught nor called background. The scores of a larger network can be taught beside the answers (`w_teacher`, off). A deeper network (`deep`, `more`) can start from the weights of a shallower one (`Net.start_from`): it answers the same until it learns. The class names come from the task |
+| `src/srf_gym/synthetic/` | Pictures drawn by a program, made to look like a camera's: `photo` (lens, sensor, JPEG) and `PictureSet` (makes a set in pieces, goes on after a stop) |
+| `src/srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
+| `src/srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
+| `src/srf_gym/pictures.py` | While it learns: every so many seconds a picture of some of the worlds as they are (`pictures/`, in the report too), every so many iterations a film of one game (`videos/`, needs ffmpeg) |
+| `src/srf_gym/report.py` | What a run writes: `log.jsonl` (curves), `scores.jsonl` (each evaluation, one value per world, so that intervals and spreads can be drawn), `measures.json` (which way is good, and the texts), and one self-contained `report.html` with the same charts as the board. A difference that chance can make is called no clear change |
+| `src/srf_gym/board.py` | All runs of a folder on one page, like TensorBoard: an overview (verdict, score cards, heat map of situation × iteration, films), skill (95 % intervals, by situation, performance profile, world by world), learning (rewards, how episodes end), health (automatic checks), comparison of runs, and every record. Each chart opens an explanation of how to read it, a table and a CSV. It goes on by itself while a run learns. Reads only, and only this computer can open it |
+| `configs/lang/` · `<task>/lang/` · `src/srf_gym/lang.py` | The texts of the pages and of what a task measures: `default.yaml` in English, one file per language that extends it (`ko.yaml`). A new file is a new language in the choice at the top right (build the pages again for `configs/lang`) |
+| `src/board-front/` → `artifacts/board-web/` · `src/report-front/` → `artifacts/report-web/` | The pages of the board and of the report (one file, filled in by `report.py`): [Simple Web Component](https://github.com/dooboostore-develop/packages/tree/main/%40dooboostore/simple-web-component) in TypeScript, and what the `build.sh` of each makes of it. The built pages are in the repository, so only changing them needs Node |
 
 The layout and names follow Isaac Lab; no code is copied from it. A task is a folder on `PYTHONPATH`:
 
 ```text
 <task>/__init__.py   register(...)
-       env.py  env_cfg.py  agent.py  command.py  reward.py  evaluate.py
+       env.py  env_cfg.py  agent.py  command.py  reward.py  evaluate.py  lang/
 ```
 
 ```bash
 python -m srf_gym.train <task> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
-python -m srf_gym.train <task> --picture_interval 10                 # a picture every 10 s, in the report too. Without it: none
+python -m srf_gym.train <task> --picture_interval 60 --picture_envs 4  # a picture of 4 worlds every 60 s, in the report too. Without it: none
+python -m srf_gym.train <task> --video_interval 100 --video_envs 1     # a film of one game every 100 iterations, of any world. Without it: none
+python -m srf_gym.board <task>/runs                                  # http://127.0.0.1:6006: all runs, also while they learn
 python -m srf_gym.train <task> --num_envs 800 agent.device=mps      # a Mac: the physics on the CPU, the network on the Apple GPU
 python -m srf_gym.evaluate <task> <model_N.pt or a baseline>     # settings come from that run's params/
 python -m srf_gym.export <model_N.pt> [folder]
 python -m srf_gym.report <run folder>
 ```
 
-A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `report.html`, `policy/`, and `pictures/` if asked for. The task says where to look from with `env.camera(world)`.
+A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `scores.jsonl`, `measures.json`, `report.html`, `policy/`, and `pictures/` and `videos/` if asked for. The task says where to look from with `env.camera(world)`.
 
 ## Learning to act from a camera
 
