@@ -26,7 +26,7 @@ from srf_gym.export import PolicyFolder, export
 from srf_gym.registry import Task
 from srf_gym.pictures import Pictures, Videos
 from srf_gym import lang
-from srf_gym.report import COMMON, Measure, Report, pictures
+from srf_gym.report import COMMON, Measure, Report, shots
 from srf_gym.sensors import DepthCamera
 from srf_gym.terms import ActionTerm, EventTerm, ObservationGroup, ObservationTerm, RewardTerm, TerminationTerm
 from srf_gym.train import Trainer, load_policy
@@ -347,7 +347,7 @@ class TrainTest(unittest.TestCase):
             self.assertEqual(load_policy(CartEnv(cart_world()), CartAgentCfg(device="mps"), saved)(again.runner.env.get_observations()).device.type, "cpu")
 
     def test_pictures_while_it_learns(self):
-        """시계로 그리고, 보고서에 고르게 들어가고, 배우는 것은 그대로다"""
+        """시계로 그리고, 보고서는 그 주소만 적고, 배우는 것은 그대로다"""
         def learn(folder, every):
             torch.manual_seed(0)
             env = CartEnv(cart_world())
@@ -361,13 +361,12 @@ class TrainTest(unittest.TestCase):
             self.assertFalse((Path(plain) / "pictures").exists())
             self.assertEqual(len(list((Path(once) / "pictures").glob("*.jpg"))), 1)
             folder = Path(drawn) / "pictures"
-            one = next(folder.glob("*.jpg"))
-            for k in range(250):
-                (folder / f"{k:06d}_{90 * k:06d}.jpg").write_bytes(one.read_bytes())
-            shown = pictures(folder)
-            self.assertEqual(len(shown), 200)
-            self.assertEqual(shown[-1][:2], (249, 22410))
-            self.assertEqual(pictures(Path(plain) / "pictures"), [])
+            shown = shots(folder)
+            self.assertEqual([address for _, _, address in shown], [f"pictures/{path.name}" for path in sorted(folder.iterdir())])
+            page = Report(drawn).write().read_text(encoding="utf-8")
+            self.assertIn(shown[0][2], page)
+            self.assertNotIn("data:image", page)  # 보고서에는 잰 것만
+            self.assertEqual(shots(Path(plain) / "pictures"), [])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg 가 없다")
     def test_videos_while_it_learns(self):
@@ -393,8 +392,8 @@ class TrainTest(unittest.TestCase):
             board = Board(runs)
             server = ThreadingHTTPServer(("127.0.0.1", 0), handler(board))
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            def ask(path, host=None):
-                request = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", headers={"Host": host} if host else {})
+            def ask(path, **headers):
+                request = urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", headers=headers)
                 try:
                     return urllib.request.urlopen(request).read()
                 except urllib.error.HTTPError as error:
@@ -403,10 +402,14 @@ class TrainTest(unittest.TestCase):
             whole = json.loads(ask("/api/log?run=20270102-000000_film"))
             self.assertEqual(len(whole["series"]["Loss/value"]), 6)
             self.assertEqual(json.loads(ask(f"/api/log?run=20270102-000000_film&after={whole['at']}"))["series"], {})
-            self.assertEqual(ask(f"/videos?run=20270102-000000_film&name={made[0].name}"), made[0].read_bytes())
+            film = f"/videos?run=20270102-000000_film&name={made[0].name}"
+            self.assertEqual(ask(film), made[0].read_bytes())
+            self.assertEqual(ask(film, Range="bytes=4-7"), b"ftyp")  # 조각으로도 준다: 아무 데나 돌려 보려면
+            self.assertEqual(ask(film, Range="bytes=8-"), made[0].read_bytes()[8:])
+            self.assertEqual(shots(made[0].parent)[0][2], f"videos/{made[0].name}")
             for bad in ("/videos?run=20270102-000000_film&name=../log.jsonl", "/api/log?run=../..", "/videos?run=..&name=1_1.mp4", "/log.jsonl"):
                 self.assertEqual(ask(bad), 404, bad)
-            self.assertEqual(ask("/api/runs", "evil.example"), 403)
+            self.assertEqual(ask("/api/runs", Host="evil.example"), 403)
             server.shutdown(), server.server_close()
 
     def test_train_resume_export_report(self):

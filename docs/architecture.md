@@ -26,7 +26,7 @@ flowchart LR
 | learner from labels | `SupervisedTrainer`, `export_onnx` | For tasks with answers instead of rewards. Stands alone: no environment, no RSL-RL |
 | score | `BaseEvaluation` | One episode per world, the same for a policy and for what it is compared with |
 | export | `PolicyFolder` | Checkpoint → ONNX with normalization, network and action limits inside |
-| report | `RunLog`, `Report` | `log.jsonl` and one `report.html` that loads nothing from outside |
+| report | `RunLog`, `Report` | `log.jsonl` and one `report.html`: nothing from the network, pictures and videos from the folders next to it |
 
 ## Threads
 

@@ -32,7 +32,7 @@ Dependencies go one way only: `examples/rl_recycling/ml/rl_*` (Python, training 
 | `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | Calls RSL-RL's `OnPolicyRunner`: checkpoints · scoring on the way · resuming | train.py of isaaclab_rl · RslRlVecEnvWrapper | yes |
 | `src/srf_gym/evaluate.py` | `BaseEvaluation` | One episode per world. Policy and what it is compared with, on the same ruler | not in play.py | yes |
 | `src/srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, compares the two outputs after exporting | exporter.py | yes |
-| `src/srf_gym/report.py` | `Report` | One `report.html` (fetches nothing from outside) | none | yes |
+| `src/srf_gym/report.py` | `Report` | One `report.html` (nothing from the network, pictures and videos from the folders next to it) | none | yes |
 | `src/srf_gym/distill.py` | settings of `Teacher` · `Student` | Calls RSL-RL's `Distillation` | DistillationRunner | later |
 | `src/srf_gym/curriculum.py` | `Curriculum` | Widens the ranges with the success rate | CurriculumManager | later |
 

@@ -19,11 +19,12 @@ export default (w: Window & typeof globalThis) => {
     @query('.screen') private screen!: HTMLElement;
     @query('input') private slide!: HTMLInputElement;
     @query('.when') private when!: HTMLElement;
+    @query('.gone') private gone!: HTMLElement;
 
     private get frame() { return this.data!.frames[Number(this.slide.value)]; }
 
     @onConnectedBodyLight
-    render() { return '<div class="screen"></div><div class="row"><input type="range" min="0"><span class="note when"></span></div>'; }
+    render() { return '<div class="screen"></div><div class="row"><input type="range" min="0"><span class="note when"></span></div><p class="note gone" role="alert" hidden></p>'; }
 
     show(data: FilmData) {
       const other = data.run !== this.data?.run;
@@ -41,34 +42,38 @@ export default (w: Window & typeof globalThis) => {
       this.seen = frames.length;
       if (other || (grown && atEnd && !(movie && !movie.paused))) this.slide.value = this.slide.max;
       this.say();
-      void this.load();
+      this.load();
     }
 
     @eventInput('input')
     say() {
       const { iteration, seconds } = this.frame;
       this.when.textContent = `${tr('board.at', iteration)} · ${tr('board.after', lasting(seconds))}`;
-      if (!this.data!.films) void this.load();
+      if (!this.data!.films) this.load();
     }
 
-    /** 영상은 막대를 놓을 때 읽는다. 통째로 받아야 아무 데나 돌려 볼 수 있다 (보드는 부분만 주지 않는다) */
+    /** 열지 못했으면 보고서만 받은 것이다: 무엇을 더 받아야 하는지 말한다 */
+    private tell(words: string) {
+      this.gone.textContent = words;
+      this.gone.hidden = !words;
+      this.screen.hidden = !!words;
+    }
+
+    /** 영상은 막대를 놓을 때 읽는다 */
     @eventChange('input')
-    async load() {
+    load() {
       const { address } = this.frame;
       if (address === this.shown) return;
       this.shown = address;
+      const told = { onerror: () => this.tell(tr('board.file_gone', this.shown)), [this.data!.films ? 'onloadeddata' : 'onload']: () => this.tell('') };
       if (!this.data!.films) {
-        const picture = this.screen.querySelector('img') ?? this.screen.appendChild(createElement<HTMLImageElement>(w, 'img'));
+        const picture = this.screen.querySelector('img') ?? this.screen.appendChild(createElement<HTMLImageElement>(w, 'img', { property: { alt: '', ...told } }));
         picture.src = address;
-        picture.alt = tr('guide.pictures.ask');
         return;
       }
-      const film = await (await fetch(address)).blob();
-      if (address !== this.shown) return;  // 받는 사이에 다른 것을 골랐다
-      const movie = this.screen.querySelector('video') ?? this.screen.appendChild(createElement<HTMLVideoElement>(w, 'video', { property: { controls: true, playsInline: true, loop: true, muted: true } })), before = movie.src;
-      movie.src = URL.createObjectURL(film);
+      const movie = this.screen.querySelector('video') ?? this.screen.appendChild(createElement<HTMLVideoElement>(w, 'video', { property: { controls: true, playsInline: true, loop: true, muted: true, ...told } }));
+      movie.src = address;
       movie.currentTime = 0.1;  // 틀기 전에도 첫 장면이 보이게
-      if (before) URL.revokeObjectURL(before);
     }
   }
 

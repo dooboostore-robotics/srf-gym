@@ -34,7 +34,8 @@ export default (w: Window & typeof globalThis) => {
       this.heading.textContent = title;
       this.view.hidden = this.querySelector<HTMLElement>('language-select')!.hidden = !run;  // 검출기 보고서의 글은 한 가지 말로만 있다
       if (!run) return;
-      const data: RunData = { ...run, videos: [], pictures: run.pictures.map(([iteration, seconds, address]) => ({ iteration, seconds, address })) };
+      const frames = (shots: typeof run.pictures = []) => shots.map(([iteration, seconds, address]) => ({ iteration, seconds, address }));
+      const data: RunData = { ...run, pictures: frames(run.pictures), videos: frames(run.videos) };
       this.heading.textContent = [run.task, named(run.name)[0]].join(' / ');
       this.place.textContent = named(run.name)[1];
       this.state.textContent = run.wanted ? tr('board.progress', run.last, run.wanted) : tr('board.at', run.last);
@@ -54,7 +55,7 @@ export default (w: Window & typeof globalThis) => {
       if (rows) inside.push(chart<Rows>('score-table', rows));
       if (curves) inside.push(holding(w, 'div', 'blocks-grid', ...curves.map(([name, points]) => holding(w, 'figure', '', text(w, 'figcaption', name), chart<LineData>('line-chart', { measure: plain(name), x: '', dots: true, lines: [{ name, slot: 0, points: points.length > MANY ? smoothed(points, 0.9) : points, faint: points.length > MANY ? points : undefined }] })))));
       if (pictures) inside.push(createElement(w, 'div', { attrs: { class: 'pictures', tabindex: '0', role: 'region', 'aria-label': title } }));
-      for (const [caption, src] of pictures ?? []) (inside.at(-1) as HTMLElement).append(holding(w, 'figure', '', text(w, 'figcaption', caption), createElement<HTMLImageElement>(w, 'img', { property: { src, alt: caption } })));
+      for (const [caption, src] of pictures ?? []) (inside.at(-1) as HTMLElement).append(holding(w, 'figure', '', text(w, 'figcaption', caption), createElement<HTMLImageElement>(w, 'img', { property: { src, alt: tr('board.file_gone', src) } })));
       if (drawing) inside.push(createElement(w, 'div', { attrs: { class: 'raw' }, innerHtml: drawing }));
       if (words) inside.push(text(w, 'pre', words));
       return holding(w, 'section', '', ...(folded ? [holding(w, 'details', '', text(w, 'summary', title), ...inside)] : [text(w, 'h2', title), ...inside]));

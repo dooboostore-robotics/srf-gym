@@ -32,7 +32,7 @@
 | `src/srf_gym/train.py` · `rsl_rl.py` | `Trainer` · `VecEnvAdapter` | RSL-RL `OnPolicyRunner` 를 부른다: 체크포인트 · 중간 채점 · 이어 배우기 | isaaclab_rl 의 train.py · RslRlVecEnvWrapper | O |
 | `src/srf_gym/evaluate.py` | `BaseEvaluation` | 세상마다 한 판. 정책과 견줄 상대를 같은 자로 | play.py 에 없는 것 | O |
 | `src/srf_gym/export.py` | `PolicyFolder` | pt → onnx + policy.yaml, 내보낸 뒤 두 출력을 견준다 | exporter.py | O |
-| `src/srf_gym/report.py` | `Report` | `report.html` 한 장 (밖에서 받는 것 없음) | 없음 | O |
+| `src/srf_gym/report.py` | `Report` | `report.html` 한 장 (인터넷에서 받는 것 없음, 그림과 영상은 옆 폴더의 것) | 없음 | O |
 | `src/srf_gym/distill.py` | `Teacher` · `Student` 설정 | RSL-RL `Distillation` 을 부른다 | DistillationRunner | 나중 |
 | `src/srf_gym/curriculum.py` | `Curriculum` | 성공률에 따라 폭을 넓힌다 | CurriculumManager | 나중 |
 

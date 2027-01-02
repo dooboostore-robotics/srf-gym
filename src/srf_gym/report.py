@@ -1,6 +1,5 @@
 """학습 기록 (log.jsonl · scores.jsonl) 과 그것으로 만든 report.html 한 장. 밖에서 받는 것도, 경로 · 주소 · 사용자 이름도 없다.
   python -m srf_gym.report <run 폴더>     지금까지의 기록으로 다시 만든다 (체크포인트마다 저절로도 나온다)"""
-import base64
 import html
 import json
 import re
@@ -34,31 +33,21 @@ def read(path):
 
 
 def section(title, note="", rows=None, curves=(), pictures=(), drawing="", text="", folded=False):
-    """보고서의 절 하나. rows: 첫 줄이 이름줄, 칸은 수 · 글 · (글, 작은 설명) · curves: [(이름, [(몇 번째, 값)])] · pictures: [(글, 주소)] · drawing: SVG 를 담은 HTML · folded: 접어 둔다"""
+    """보고서의 절 하나. rows: 첫 줄이 이름줄, 칸은 수 · 글 · (글, 작은 설명) · curves: [(이름, [(몇 번째, 값)])] · pictures: [(글, 보고서 옆의 주소)] · drawing: SVG 를 담은 HTML · folded: 접어 둔다"""
     return {"title": title, **{key: value for key, value in (("note", note), ("rows", rows), ("curves", curves), ("pictures", pictures), ("drawing", drawing), ("text", text), ("folded", folded)) if value}}
 
 
 def write_page(path, title, tiles, sections, **more):
-    """report.html 한 장: 빌드한 화면에 잰 것을 넣는다. 그 한 장만 옮겨도 열린다. more: run 의 모든 기록 (Report.write)"""
+    """report.html 한 장: 빌드한 화면에 잰 것을 넣는다. 그 한 장만 옮겨도 열린다 (그림과 영상은 옆의 pictures/ · videos/ 도 함께 옮겨야 보인다). more: run 의 모든 기록 (Report.write)"""
     said = json.dumps({"title": title, "tiles": tiles, "sections": sections, **more}, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")  # 글 속의 </script> 가 여기서 끝나지 않게
     before, after = PAGE.read_text(encoding="utf-8").split(EMPTY)
     Path(path).write_text(before.replace("<title>학습 보고서</title>", f"<title>{html.escape(title)}</title>") + said + after, encoding="utf-8")
     return path
 
 
-def jpeg(data):
-    return f"data:image/jpeg;base64,{base64.b64encode(data).decode()}"
-
-
-def pictures(folder, most=200):
-    """배우는 동안의 그림 (pictures.py) 을 처음부터 끝까지 고르게 most 장: [(몇 번째, 켜고 몇 초, 주소)]. 보고서 한 장만 옮겨도 보이게 그 안에 넣는다."""
-    every = sorted(folder.glob("*.jpg"))
-    shown = every if len(every) <= most else [every[round(k * (len(every) - 1) / (most - 1))] for k in range(most)]
-    out = []
-    for path in shown:
-        iteration, seconds = map(int, path.stem.split("_"))
-        out.append((iteration, seconds, jpeg(path.read_bytes())))
-    return out
+def shots(folder):
+    """배우는 동안 찍은 것 (pictures.py): [(몇 번째, 켜고 몇 초, 보고서 옆의 주소)]. 그림도 영상도 보고서 안에 넣지 않는다: 보고서에는 잰 것만 있다."""
+    return [(*map(int, path.stem.split("_")), f"{folder.name}/{path.name}") for path in sorted(folder.glob("*_*.*")) if path.suffix in (".jpg", ".mp4")]
 
 
 def log_line(iteration, tag, value):
@@ -125,7 +114,7 @@ class Report:
         series = {tag: [(i, float(f"{v:.4g}")) for i, v in points] for tag, points in self.series().items()}
         last = max((points[-1][0] for points in series.values()), default=0)
         task = self.run.resolve().parents[1].name
-        return write_page(self.run / "report.html", f"{task} · {last}", [], [], run={"name": self.run.name, "task": task, "last": last, **self.plan(), **self.detail(), "series": series, "pictures": pictures(self.run / "pictures")})
+        return write_page(self.run / "report.html", f"{task} · {last}", [], [], run={"name": self.run.name, "task": task, "last": last, **self.plan(), **self.detail(), "series": series, **{kind: shots(self.run / kind) for kind in ("pictures", "videos")}})
 
 
 def main():

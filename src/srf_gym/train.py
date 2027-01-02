@@ -2,7 +2,7 @@
   python -m srf_gym.train <과제> [--num_envs N] [--max_iterations N] [--label 이름] [--checkpoint model_N.pt] [--picture_interval 초] [--picture_envs N] [--video_interval N] [--video_envs N] [env.이름=값 … agent.이름=값 …]
 <과제>/runs/<시각>[_이름]/ 에 checkpoints/model_N.pt · params/{env,agent}.yaml · log.jsonl · report.html · policy/ 가 나온다.
 체크포인트마다 채점하고 정책 폴더와 보고서를 고친다. --checkpoint: 그 모델에서 이어 배운다 (새 run 폴더에서).
---picture_interval 10: 10 초마다 배우던 세상 --picture_envs 개 (4) 를 pictures/ 에 그리고 보고서에도 넣는다. 안 적으면 안 그린다.
+--picture_interval 10: 10 초마다 배우던 세상 --picture_envs 개 (4) 를 pictures/ 에 그린다 (보고서가 거기서 보여 준다). 안 적으면 안 그린다.
 --video_interval 100: iteration 100 번마다 아무 세상 --video_envs 개 (1) 를 골라 한 판을 videos/ 에 찍는다. 안 적으면 안 찍는다.
 배우는 동안 보기: python -m srf_gym.board <과제>/runs"""
 import argparse
@@ -139,6 +139,8 @@ def main():
     trainer.learn(agent.max_iterations - trainer.runner.current_learning_iteration)
     for video in videos:
         video.close()
+    if videos:
+        report.write()  # 마지막 영상까지
     print(run.relative_to(task.folder.parent))
 
 

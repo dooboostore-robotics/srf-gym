@@ -1,14 +1,12 @@
 // <board-page>: 왼쪽은 run 들, 오른쪽은 고른 run (<run-view>). 배우는 동안 4 초마다 새로 적힌 것만 이어 읽는다
 import { elementDefine, event, onConnectedAfter, onConnectedBodyLight, query, setInterval, subscribeSwcAppMessageBehaviorConnectedDone } from '@dooboostore/simple-web-component';
 import type { BoardAppBody } from '../BoardAppBody.ts';
-import { progressOf, type RunList } from '../components/RunList.ts';
+import { progressOf, SLOTS, type RunList } from '../components/RunList.ts';
 import type { RunView } from '../components/RunView.ts';
 import { get, link, type Detail, type Frame, type Run, type RunData, type Series } from '../utils/api.ts';
 import { tr } from '../utils/i18n.ts';
 import { LANG_CHANGED } from '../utils/language.ts';
 import { named } from '../utils/measures.ts';
-
-const SLOTS = 8;  // 눈으로 가려지는 색의 수
 
 type Found = Detail & { pictures: string[]; videos: string[] };
 
@@ -65,6 +63,12 @@ export default (w: Window & typeof globalThis) => {
     @event('run-list', 'overlay')
     async onOverlay({ detail: { name, on } }: CustomEvent<{ name: string; on: boolean }>) {
       this.overlay(name, on || name === this.chosen);  // 고른 run 은 끄지 못한다
+      await this.again();
+    }
+    /** 전체 선택은 새것부터 색이 남는 만큼 */
+    @event('run-list', 'all')
+    async onAll({ detail: on }: CustomEvent<boolean>) {
+      for (const { name } of this.runs) this.overlay(name, on || name === this.chosen);
       await this.again();
     }
     @event('run-view', 'tab')

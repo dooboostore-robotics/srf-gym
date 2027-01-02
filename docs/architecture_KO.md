@@ -26,7 +26,7 @@ flowchart LR
 | 정답으로 배우는 학습기 | `SupervisedTrainer`, `export_onnx` | 보상이 아니라 정답이 있는 과제. 따로 선다: 환경도 RSL-RL 도 안 쓴다 |
 | 채점 | `BaseEvaluation` | 세상마다 에피소드 하나, 정책과 견줄 상대에게 똑같이 |
 | 내보내기 | `PolicyFolder` | 체크포인트 → 정규화 · 망 · 행동 한계가 안에 든 ONNX |
-| 보고서 | `RunLog`, `Report` | `log.jsonl` 과, 밖에서 아무것도 불러오지 않는 `report.html` 하나 |
+| 보고서 | `RunLog`, `Report` | `log.jsonl` 과, `report.html` 하나: 인터넷에서 받는 것이 없고, 그림과 영상은 옆 폴더의 것이다 |
 
 ## 스레드
 

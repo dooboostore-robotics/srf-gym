@@ -12,4 +12,6 @@ export interface Section {
   folded?: boolean;
 }
 /** window.REPORT. run: 강화학습 run 하나 (보드와 같은 화면) · tiles · sections: 그 밖의 보고서 (검출기) */
-export interface Report { title: string; tiles: [string, string][]; sections: Section[]; run?: Omit<RunData, 'pictures' | 'videos'> & { pictures: [iteration: number, seconds: number, address: string][] } }
+type Shot = [iteration: number, seconds: number, address: string];
+
+export interface Report { title: string; tiles: [string, string][]; sections: Section[]; run?: Omit<RunData, 'pictures' | 'videos'> & { pictures: Shot[]; videos?: Shot[] } }

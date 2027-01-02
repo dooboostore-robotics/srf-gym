@@ -68,8 +68,8 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | `src/srf_gym/synthetic/` | Pictures drawn by a program, made to look like a camera's: `photo` (lens, sensor, JPEG) and `PictureSet` (makes a set in pieces, goes on after a stop) |
 | `src/srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
 | `src/srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
-| `src/srf_gym/pictures.py` | While it learns: every so many seconds a picture of some of the worlds as they are (`pictures/`, in the report too), every so many iterations a film of one game (`videos/`, needs ffmpeg) |
-| `src/srf_gym/report.py` | What a run writes: `log.jsonl` (curves), `scores.jsonl` (each evaluation, one value per world, so that intervals and spreads can be drawn), `measures.json` (which way is good, and the texts), and one self-contained `report.html` with the same charts as the board. A difference that chance can make is called no clear change |
+| `src/srf_gym/pictures.py` | While it learns: every so many seconds a picture of some of the worlds as they are (`pictures/`), every so many iterations a film of one game (`videos/`, needs ffmpeg) |
+| `src/srf_gym/report.py` | What a run writes: `log.jsonl` (curves), `scores.jsonl` (each evaluation, one value per world, so that intervals and spreads can be drawn), `measures.json` (which way is good, and the texts), and `report.html` with the same charts as the board: numbers and charts only. It shows pictures and videos from `pictures/` and `videos/` next to it, so send those folders along. A difference that chance can make is called no clear change |
 | `src/srf_gym/board.py` | All runs of a folder on one page, like TensorBoard: an overview (verdict, score cards, heat map of situation × iteration, films), skill (95 % intervals, by situation, performance profile, world by world), learning (rewards, how episodes end), health (automatic checks), comparison of runs, and every record. Each chart opens an explanation of how to read it, a table and a CSV. It goes on by itself while a run learns. Reads only, and only this computer can open it |
 | `configs/lang/` · `<task>/lang/` · `src/srf_gym/lang.py` | The texts of the pages and of what a task measures: `default.yaml` in English, one file per language that extends it (`ko.yaml`). A new file is a new language in the choice at the top right (build the pages again for `configs/lang`) |
 | `src/board-front/` → `artifacts/board-web/` · `src/report-front/` → `artifacts/report-web/` | The pages of the board and of the report (one file, filled in by `report.py`): [Simple Web Component](https://github.com/dooboostore-develop/packages/tree/main/%40dooboostore/simple-web-component) in TypeScript, and what the `build.sh` of each makes of it. The built pages are in the repository, so only changing them needs Node |
@@ -83,7 +83,7 @@ The layout and names follow Isaac Lab; no code is copied from it. A task is a fo
 
 ```bash
 python -m srf_gym.train <task> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
-python -m srf_gym.train <task> --picture_interval 60 --picture_envs 4  # a picture of 4 worlds every 60 s, in the report too. Without it: none
+python -m srf_gym.train <task> --picture_interval 60 --picture_envs 4  # a picture of 4 worlds every 60 s. Without it: none
 python -m srf_gym.train <task> --video_interval 100 --video_envs 1     # a film of one game every 100 iterations, of any world. Without it: none
 python -m srf_gym.board <task>/runs                                  # http://127.0.0.1:6006: all runs, also while they learn
 python -m srf_gym.train <task> --num_envs 800 agent.device=mps      # a Mac: the physics on the CPU, the network on the Apple GPU

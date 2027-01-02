@@ -2,6 +2,7 @@
   python -m srf_gym.board <runs 폴더> [--port 6006]
 runs 폴더 대신 run 하나나, 과제가 여럿 든 폴더도 된다. 읽기만 하고, 이 컴퓨터에서만 열린다 (127.0.0.1)."""
 import argparse
+import contextlib
 import json
 import re
 import time
@@ -90,12 +91,19 @@ def handler(board):
 
         def answer(self, body, kind="application/json"):
             body = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
-            self.send_response(200)
-            for name, value in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                                ("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src blob:; frame-ancestors 'none'")):
+            part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))  # 영상은 브라우저가 조각으로 달라고 한다: 그래야 아무 데나 돌려 볼 수 있다
+            first, last, size = int(part[1]) if part else 0, min(int(part[2] or len(body)) if part else len(body), len(body) - 1), len(body)
+            part = part and first <= last
+            self.send_response(206 if part else 200)
+            if part:
+                body = body[first : last + 1]
+                self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            for name, value in (("Accept-Ranges", "bytes"), ("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                                ("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")):
                 self.send_header(name, value)
             self.end_headers()
-            self.wfile.write(body)
+            with contextlib.suppress(ConnectionError):  # 다른 영상을 골라 받다가 끊었다
+                self.wfile.write(body)
 
         def log_message(self, *_):
             pass
