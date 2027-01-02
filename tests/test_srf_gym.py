@@ -16,7 +16,8 @@ from srf_gym.envs.base_env_cfg import BaseEnvCfg, SceneCfg
 from srf_gym.common_terms import action_change, alive, joint_position, joint_velocity, previous_action
 from srf_gym.export import PolicyFolder, export
 from srf_gym.registry import Task
-from srf_gym.report import HEALTH, Report
+from srf_gym.pictures import Pictures
+from srf_gym.report import HEALTH, Report, pictures
 from srf_gym.sensors import DepthCamera
 from srf_gym.terms import ActionTerm, EventTerm, ObservationGroup, ObservationTerm, RewardTerm, TerminationTerm
 from srf_gym.train import Trainer
@@ -300,6 +301,29 @@ class TrainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             first, again = learn(a), learn(b)
         self.assertTrue(all(torch.equal(first[k], again[k]) for k in first))
+
+    def test_pictures_while_it_learns(self):
+        """시계로 그리고, 보고서에 고르게 들어가고, 배우는 것은 그대로다"""
+        def learn(folder, every):
+            torch.manual_seed(0)
+            env = CartEnv(cart_world())
+            trainer = Trainer(env, CartAgentCfg(), folder, pictures=Pictures(env, Path(folder) / "pictures", every) if every else None)
+            trainer.learn(2)
+            return trainer.policy.state_dict()
+        with tempfile.TemporaryDirectory() as plain, tempfile.TemporaryDirectory() as drawn, tempfile.TemporaryDirectory() as once:
+            first, again = learn(plain, 0), learn(drawn, 1e-6)
+            learn(once, 1000.0)
+            self.assertTrue(all(torch.equal(first[k], again[k]) for k in first))
+            self.assertFalse((Path(plain) / "pictures").exists())
+            self.assertEqual(len(list((Path(once) / "pictures").glob("*.jpg"))), 1)
+            folder = Path(drawn) / "pictures"
+            one = next(folder.glob("*.jpg"))
+            for k in range(50):
+                (folder / f"{k:06d}_{90 * k:06d}.jpg").write_bytes(one.read_bytes())
+            shown = pictures(folder)
+            self.assertEqual(shown.count("data:image/jpeg;base64,"), 24)
+            self.assertIn("49 번째 · 73분 30초", shown)
+            self.assertEqual(pictures(Path(plain) / "pictures"), "")
 
     def test_train_resume_export_report(self):
         torch.manual_seed(0)

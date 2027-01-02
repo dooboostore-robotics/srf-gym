@@ -7,7 +7,8 @@ from .report import log_line
 
 
 class VecEnvAdapter(VecEnv):
-    def __init__(self, env):
+    def __init__(self, env, on_step=lambda: None):
+        self.on_step = on_step
         self.env, self.cfg, self.device = env, env.cfg, env.device
         self.num_envs, self.num_actions, self.max_episode_length = env.num_envs, env.actions.size, env.max_steps
         self.obs = self._pack(env.reset())
@@ -32,6 +33,7 @@ class VecEnvAdapter(VecEnv):
         extras = {"time_outs": truncated}
         if log:  # RSL-RL 은 첫 걸음의 이름들로 표를 만든다: 끝난 세상이 없으면 아예 안 준다
             extras["log"] = {f"/{name}": value for name, value in log.items()}
+        self.on_step()
         return self.obs, reward, (terminated | truncated).long(), extras
 
 

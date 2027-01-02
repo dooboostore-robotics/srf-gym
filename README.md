@@ -68,6 +68,7 @@ Parts, one step, one training run, and the policy folder field by field: [archit
 | `srf_gym/synthetic/` | Pictures drawn by a program, made to look like a camera's: `photo` (lens, sensor, JPEG) and `PictureSet` (makes a set in pieces, goes on after a stop) |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: one episode per world, for a policy or for what it is compared with |
 | `srf_gym/export.py` | `PolicyFolder`: checkpoint → `policy.onnx` + `policy.yaml` + `samples.json` (raw sensor values → observation → action), and compares the two outputs |
+| `srf_gym/pictures.py` | Pictures while it learns: every so many seconds four of the worlds as they are, into `pictures/` and the report |
 | `srf_gym/report.py` | `log.jsonl` and one self-contained `report.html` |
 
 The layout and names follow Isaac Lab; no code is copied from it. A task is a folder on `PYTHONPATH`:
@@ -79,12 +80,13 @@ The layout and names follow Isaac Lab; no code is copied from it. A task is a fo
 
 ```bash
 python -m srf_gym.train <task> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
+python -m srf_gym.train <task> --picture_interval 10                 # a picture every 10 s, in the report too. Without it: none
 python -m srf_gym.evaluate <task> <model_N.pt or a baseline>     # settings come from that run's params/
 python -m srf_gym.export <model_N.pt> [folder]
 python -m srf_gym.report <run folder>
 ```
 
-A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `report.html`, `policy/`.
+A run is `<task>/runs/<time>/`: `checkpoints/`, `params/{env,agent}.yaml` (every value, inherited ones too), `log.jsonl`, `report.html`, `policy/`, and `pictures/` if asked for. The task says where to look from with `env.camera(world)`.
 
 ## Learning to act from a camera
 

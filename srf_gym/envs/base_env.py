@@ -51,6 +51,10 @@ class BaseEnv:
         """지금 관측을 만든 센서 원본값 (세상 하나). samples.json 에 들어간다."""
         raise NotImplementedError
 
+    def camera(self, world):
+        """배우는 동안의 그림 (--picture_interval) 을 어디서 볼지: mujoco.MjvCamera. None 이면 MuJoCo 가 정하는 전체 모습."""
+        return None
+
     def edit_samples(self, samples):
         """견본에 과제가 손볼 것."""
 

@@ -1,7 +1,8 @@
 """RSL-RL PPO 로 배운다.
-  python -m srf_gym.train <과제> [--num_envs N] [--max_iterations N] [--label 이름] [--checkpoint model_N.pt] [env.이름=값 … agent.이름=값 …]
+  python -m srf_gym.train <과제> [--num_envs N] [--max_iterations N] [--label 이름] [--checkpoint model_N.pt] [--picture_interval 초] [env.이름=값 … agent.이름=값 …]
 <과제>/runs/<시각>[_이름]/ 에 checkpoints/model_N.pt · params/{env,agent}.yaml · log.jsonl · report.html · policy/ 가 나온다.
-체크포인트마다 채점하고 정책 폴더와 보고서를 고친다. --checkpoint: 그 모델에서 이어 배운다 (새 run 폴더에서)."""
+체크포인트마다 채점하고 정책 폴더와 보고서를 고친다. --checkpoint: 그 모델에서 이어 배운다 (새 run 폴더에서).
+--picture_interval 10: 10 초마다 배우던 세상 넷을 pictures/ 에 그리고 보고서에도 넣는다. 안 적으면 안 그린다."""
 import argparse
 import dataclasses
 import json
@@ -16,6 +17,7 @@ from rsl_rl.runners import DistillationRunner, OnPolicyRunner
 from .configclass import to_yaml
 from .evaluate import summary
 from .export import export
+from .pictures import Pictures
 from .registry import Task
 from .report import Report
 from .rsl_rl import RunLog, VecEnvAdapter
@@ -24,11 +26,12 @@ from .rsl_rl import RunLog, VecEnvAdapter
 class Trainer:
     """run 폴더: checkpoints/model_<iteration>.pt · log.jsonl. agent 는 BaseAgentCfg (RSL-RL 설정과 같은 모양)."""
 
-    def __init__(self, env, agent, run, on_checkpoint=None):
+    def __init__(self, env, agent, run, on_checkpoint=None, pictures=None):
         self.env, self.run, self.on_checkpoint = env, Path(run), on_checkpoint
         self.steps_per_iteration = agent.num_steps_per_env * env.num_envs
         runner = DistillationRunner if hasattr(agent, "student") else OnPolicyRunner  # 따라 배우기 (agents/distillation_agent.py)
-        self.runner = runner(VecEnvAdapter(env), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
+        on_step = (lambda: pictures(self.runner.current_learning_iteration)) if pictures else (lambda: None)
+        self.runner = runner(VecEnvAdapter(env, on_step), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
         self.runner.logger.git_status_repos = []  # 체크포인트 옆에 git diff 를 적지 않는다
 
     @property
@@ -79,6 +82,7 @@ def main():
     parser.add_argument("--max_iterations", type=int)
     parser.add_argument("--label")
     parser.add_argument("--checkpoint")
+    parser.add_argument("--picture_interval", type=float, default=0.0, help="초")
     parser.add_argument("overrides", nargs="*")
     args = parser.parse_intermixed_args()
     task = Task(args.task)
@@ -114,7 +118,7 @@ def main():
             "\n".join(f"# {name}\n{text}" for name, text in settings.items()),
         )
         print(f"[{iteration + 1}] " + " · ".join(f"{evaluation.fields[name]} {value:.2f}" for name, value in score.items()) + f" · load {os.getloadavg()[0]:.0f}", flush=True)
-    trainer = Trainer(env, agent, run, on_checkpoint)
+    trainer = Trainer(env, agent, run, on_checkpoint, Pictures(env, run / "pictures", args.picture_interval) if args.picture_interval > 0 else None)
     if args.checkpoint:
         trainer.load(args.checkpoint)
     trainer.learn(agent.max_iterations - trainer.runner.current_learning_iteration)

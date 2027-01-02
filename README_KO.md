@@ -68,6 +68,7 @@ flowchart LR
 | `srf_gym/synthetic/` | 프로그램이 그린 그림을 카메라 사진처럼: `photo` (렌즈 · 센서 · JPEG) 와 `PictureSet` (나눠 만들고, 멈췄다 이어 만든다) |
 | `srf_gym/evaluate.py` | `BaseEvaluation`: 세상마다 한 판. 정책도 견줄 상대도 같은 자로 |
 | `srf_gym/export.py` | `PolicyFolder`: 체크포인트 → `policy.onnx` + `policy.yaml` + `samples.json` (센서 원본값 → 관측 → 행동 견본), 두 출력을 견준다 |
+| `srf_gym/pictures.py` | 배우는 동안의 그림: 몇 초마다 배우던 세상 넷을 그대로 `pictures/` 와 보고서에 |
 | `srf_gym/report.py` | `log.jsonl` 과 `report.html` 한 장 (밖에서 받는 것 없음) |
 
 짜임과 이름은 Isaac Lab 을 따른다 (코드는 베끼지 않았다). 과제는 `PYTHONPATH` 위의 폴더 하나다:
@@ -79,12 +80,13 @@ flowchart LR
 
 ```bash
 python -m srf_gym.train <과제> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
+python -m srf_gym.train <과제> --picture_interval 10                 # 10 초마다 그림 한 장, 보고서에도. 안 적으면 안 그린다
 python -m srf_gym.evaluate <과제> <model_N.pt 또는 견줄 상대>     # 설정은 그 run 의 params/ 에서
 python -m srf_gym.export <model_N.pt> [낼 폴더]
 python -m srf_gym.report <run 폴더>
 ```
 
-run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/`.
+run 은 `<과제>/runs/<시각>/`: `checkpoints/` · `params/{env,agent}.yaml` (물려받은 값까지 전부) · `log.jsonl` · `report.html` · `policy/` · (켰으면) `pictures/`. 어디서 볼지는 과제가 `env.camera(world)` 로 정한다.
 
 ## 카메라를 보고 움직이기 배우기
 
