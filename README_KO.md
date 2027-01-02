@@ -81,6 +81,7 @@ flowchart LR
 ```bash
 python -m srf_gym.train <과제> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
 python -m srf_gym.train <과제> --picture_interval 10                 # 10 초마다 그림 한 장, 보고서에도. 안 적으면 안 그린다
+python -m srf_gym.train <과제> --num_envs 800 agent.device=mps      # 맥: 물리는 CPU, 망은 애플 GPU
 python -m srf_gym.evaluate <과제> <model_N.pt 또는 견줄 상대>     # 설정은 그 run 의 params/ 에서
 python -m srf_gym.export <model_N.pt> [낼 폴더]
 python -m srf_gym.report <run 폴더>

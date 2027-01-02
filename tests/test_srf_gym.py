@@ -20,7 +20,7 @@ from srf_gym.pictures import Pictures
 from srf_gym.report import HEALTH, Report, pictures
 from srf_gym.sensors import DepthCamera
 from srf_gym.terms import ActionTerm, EventTerm, ObservationGroup, ObservationTerm, RewardTerm, TerminationTerm
-from srf_gym.train import Trainer
+from srf_gym.train import Trainer, load_policy
 from srf_gym.world import CpuWorld, WarpWorld, model_sha256
 
 # x 로만 가는 수레와 벽 (x = 1). 수레 앞면은 +0.1
@@ -301,6 +301,22 @@ class TrainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             first, again = learn(a), learn(b)
         self.assertTrue(all(torch.equal(first[k], again[k]) for k in first))
+
+    @unittest.skipUnless(torch.backends.mps.is_available(), "애플 GPU 가 없다")
+    def test_learns_on_the_apple_gpu(self):
+        """물리는 CPU, 망은 GPU: 채점은 CPU 에서 받고, 저장한 것은 CPU 에서도 이어진다"""
+        with tempfile.TemporaryDirectory() as folder:
+            places = []
+            trainer = Trainer(CartEnv(cart_world()), CartAgentCfg(device="mps"), folder, lambda policy, iteration, record: places.append({p.device.type for p in policy.parameters()}))
+            trainer.learn(3)
+            self.assertEqual(places, [{"cpu"}] * len(places))
+            self.assertEqual({p.device.type for p in trainer.policy.parameters()}, {"mps"})
+            saved = Path(folder) / "checkpoints" / "model_2.pt"
+            again = Trainer(CartEnv(cart_world()), CartAgentCfg(), Path(folder) / "b")
+            again.load(saved)
+            self.assertTrue(all(torch.equal(v.cpu(), again.policy.state_dict()[k]) for k, v in trainer.policy.state_dict().items()))
+            again.learn(1)
+            self.assertEqual(load_policy(CartEnv(cart_world()), CartAgentCfg(device="mps"), saved)(again.runner.env.get_observations()).device.type, "cpu")
 
     def test_pictures_while_it_learns(self):
         """시계로 그리고, 보고서에 고르게 들어가고, 배우는 것은 그대로다"""

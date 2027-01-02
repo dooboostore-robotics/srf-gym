@@ -31,7 +31,7 @@ class Trainer:
         self.steps_per_iteration = agent.num_steps_per_env * env.num_envs
         runner = DistillationRunner if hasattr(agent, "student") else OnPolicyRunner  # 따라 배우기 (agents/distillation_agent.py)
         on_step = (lambda: pictures(self.runner.current_learning_iteration)) if pictures else (lambda: None)
-        self.runner = runner(VecEnvAdapter(env, on_step), dataclasses.asdict(agent), str(self.run / "checkpoints"), str(env.device))
+        self.runner = runner(VecEnvAdapter(env, on_step), dataclasses.asdict(agent), str(self.run / "checkpoints"), getattr(agent, "device", None) or str(env.device))
         self.runner.logger.git_status_repos = []  # 체크포인트 옆에 git diff 를 적지 않는다
 
     @property
@@ -41,7 +41,7 @@ class Trainer:
     def load(self, checkpoint):
         """배운 것 · optimizer · iteration 을 이어받는다. 환경의 난수는 이어지지 않는다. 그때까지의 기록도 옮겨 곡선이 이어진다."""
         checkpoint = Path(checkpoint)
-        self.runner.load(str(checkpoint), map_location=str(self.env.device))
+        self.runner.load(str(checkpoint), map_location=self.runner.device)
         log, last = checkpoint.parent.parent / "log.jsonl", self.runner.current_learning_iteration
         if log.exists() and not (self.run / "log.jsonl").exists():
             rows = [line for line in log.read_text(encoding="utf-8").splitlines() if json.loads(line)["iteration"] <= last]
@@ -62,8 +62,10 @@ class Trainer:
         self.runner.alg.eval_mode()
         memory = self.policy.get_hidden_state()  # 기억이 있는 망: 채점은 빈 기억에서 하고, 배우던 판의 것은 돌려놓는다
         self.policy.reset()
+        self.policy.to(self.env.device)  # 채점 · 내보내기는 환경이 있는 곳에서
         with torch.inference_mode():
             self.on_checkpoint(self.policy, iteration, lambda tag, value: self.runner.logger.writer.add_scalar(tag, value, iteration))
+        self.policy.to(self.runner.device)
         self.policy.reset(hidden_state=memory)
         self.runner.alg.train_mode()
 
@@ -71,8 +73,8 @@ class Trainer:
 def load_policy(env, agent, checkpoint):
     """체크포인트의 정책 (관측 → 행동). 학습은 하지 않는다."""
     trainer = Trainer(env, agent, Path(checkpoint).parent.parent)
-    trainer.runner.load(str(checkpoint), map_location=str(env.device))
-    return trainer.runner.get_inference_policy()
+    trainer.runner.load(str(checkpoint), map_location=trainer.runner.device)
+    return trainer.runner.get_inference_policy(str(env.device))
 
 
 def main():

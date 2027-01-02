@@ -61,6 +61,7 @@ class BaseAgentCfg:
     max_iterations: int = MISSING     # 이어 배울 때도 이 번호까지 (더하는 수가 아니다)
     save_interval: int = MISSING      # 체크포인트 · 채점 · 보고서
     check_for_nan = True
+    device: str = None          # 망이 배우는 곳. None: 환경과 같은 곳. 애플 GPU: mps (물리는 CPU, 배우는 것만 GPU)
     obs_groups = {"actor": ["policy"], "critic": ["policy", "critic"]}  # critic 은 정책이 보는 것 + 시뮬의 답
     actor = ActorCfg()
     critic = CriticCfg()

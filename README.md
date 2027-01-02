@@ -81,6 +81,7 @@ The layout and names follow Isaac Lab; no code is copied from it. A task is a fo
 ```bash
 python -m srf_gym.train <task> --num_envs 1024 env.episode_length_s=20 agent.algorithm.learning_rate=1e-3
 python -m srf_gym.train <task> --picture_interval 10                 # a picture every 10 s, in the report too. Without it: none
+python -m srf_gym.train <task> --num_envs 800 agent.device=mps      # a Mac: the physics on the CPU, the network on the Apple GPU
 python -m srf_gym.evaluate <task> <model_N.pt or a baseline>     # settings come from that run's params/
 python -m srf_gym.export <model_N.pt> [folder]
 python -m srf_gym.report <run folder>
