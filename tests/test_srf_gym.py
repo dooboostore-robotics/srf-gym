@@ -318,11 +318,11 @@ class TrainTest(unittest.TestCase):
             self.assertEqual(len(list((Path(once) / "pictures").glob("*.jpg"))), 1)
             folder = Path(drawn) / "pictures"
             one = next(folder.glob("*.jpg"))
-            for k in range(50):
+            for k in range(250):
                 (folder / f"{k:06d}_{90 * k:06d}.jpg").write_bytes(one.read_bytes())
             shown = pictures(folder)
-            self.assertEqual(shown.count("data:image/jpeg;base64,"), 24)
-            self.assertIn("49 번째 · 73분 30초", shown)
+            self.assertEqual(shown.count("data:image/jpeg;base64,"), 200)
+            self.assertIn("249 번째 · 373분 30초", shown)
             self.assertEqual(pictures(Path(plain) / "pictures"), "")
 
     def test_train_resume_export_report(self):

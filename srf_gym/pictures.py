@@ -1,5 +1,5 @@
 """배우는 동안의 그림: 시계로 every 초마다, 그때 배우던 세상 몇 개를 그 순간 그대로 한 장에 그린다 (MuJoCo 의 그림).
-<run>/pictures/<iteration>_<시작하고 몇 초>.jpg. 보고서에는 고르게 몇 장만 들어간다 (report.py)."""
+<run>/pictures/<iteration>_<시작하고 몇 초>.jpg. 보고서에는 많아도 200 장까지, 고르게 들어간다 (report.py)."""
 import copy
 import sys
 import time
@@ -42,6 +42,6 @@ class Pictures:
             self.data.qpos[:] = world.qpos[i].cpu().numpy()
             mujoco.mj_kinematics(self.model, self.data), mujoco.mj_comPos(self.model, self.data), mujoco.mj_camlight(self.model, self.data)
             self.renderer.update_scene(self.data, self.env.camera(i) or -1)
-            rows.append(self.renderer.render())
+            rows.append(np.pad(self.renderer.render(), ((2, 2), (2, 2), (0, 0)), constant_values=255))  # 흰 테: 어디까지가 한 세상인지
         rows += [np.zeros_like(rows[0])] * (-len(rows) % self.across)
         Image.fromarray(np.vstack([np.hstack(rows[k : k + self.across]) for k in range(0, len(rows), self.across)])).save(path, quality=80)

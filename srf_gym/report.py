@@ -15,7 +15,7 @@ body { margin: 0; } h1 { font-size: 24px; margin: 0; } h2 { font-size: 18px; mar
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
 figure img { display: block; width: 100%; height: auto; } figure { margin: 0; position: relative; } figcaption { font-size: 14px; } svg { display: block; width: 100%; height: auto; } svg text { fill: var(--ink-2); font-size: 11px; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; } td, th { padding: 4px 16px 4px 0; text-align: right; border-bottom: 1px solid var(--grid); font-weight: 400; } th { color: var(--ink-2); } td:first-child, th:first-child { text-align: left; }
-pre { overflow-x: auto; font-size: 13px; } .scroll { overflow-x: auto; }
+pre { overflow-x: auto; font-size: 13px; } .scroll { overflow-x: auto; } .pictures { max-height: 640px; overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 16px; }
 .tip { position: absolute; top: 0; right: 0; font-size: 13px; color: var(--ink); }
 """
 
@@ -65,7 +65,7 @@ def table(rows):
     return '<div class="scroll"><table><tr>' + "".join(f"<th>{c}</th>" for c in head) + "</tr>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in body) + "</table></div>"
 
 
-def pictures(folder, most=24):
+def pictures(folder, most=200):
     """배우는 동안의 그림 (pictures.py) 을 처음부터 끝까지 고르게 most 장. 보고서 한 장만 옮겨도 보이게 그 안에 넣는다."""
     every = sorted(folder.glob("*.jpg"))
     if not every:
@@ -76,8 +76,8 @@ def pictures(folder, most=24):
         iteration, seconds = map(int, path.stem.split("_"))
         name = f"{iteration} 번째 · {seconds // 60}분 {seconds % 60:02d}초"
         out += f'<figure><figcaption>{name}</figcaption><img alt="{name}" src="data:image/jpeg;base64,{base64.b64encode(path.read_bytes()).decode()}"></figure>'
-    rest = f" {len(every)} 장 중 {len(shown)} 장. 모두 이 run 의 pictures/ 에 있다" if len(every) > len(shown) else ""
-    return f"<h2>배우는 동안</h2><p>그때 배우던 세상 넷.{rest}</p><div class='grid'>{out}</div>"
+    rest = f" 여기는 고르게 {len(shown)} 장, 모두는 이 run 의 pictures/ 에" if len(every) > len(shown) else ""
+    return f"<h2>배우는 동안</h2><p>그때 배우던 세상 넷 · {len(every)} 장.{rest}</p><div class='grid pictures' tabindex='0' role='region' aria-label='배우는 동안의 그림'>{out}</div>"
 
 
 def log_line(iteration, tag, value):
